@@ -22,3 +22,37 @@ def test_wrap_text_preserves_every_word():
     lines = wrap_text(sample)
     assert " ".join(lines).split() == sample.split()
     assert all(lines)
+
+def _relative_luminance(hex_color: str) -> float:
+    channels = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    linear = [
+        value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+        for value in channels
+    ]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def _contrast_ratio(first: str, second: str) -> float:
+    lighter, darker = sorted(
+        (_relative_luminance(first), _relative_luminance(second)),
+        reverse=True,
+    )
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def test_ayah_text_has_strong_contrast_on_both_gradient_ends():
+    for name, style in STYLE_PRESETS.items():
+        for background in (style["top"], style["bottom"]):
+            assert _contrast_ratio(style["text"], background) >= 4.5, (
+                f"{name} ayah text does not have sufficient contrast on {background}"
+            )
+
+
+def test_secondary_text_has_readable_contrast_on_both_gradient_ends():
+    for name, style in STYLE_PRESETS.items():
+        for field in ("accent", "info"):
+            for background in (style["top"], style["bottom"]):
+                assert _contrast_ratio(style[field], background) >= 3.0, (
+                    f"{name} {field} does not have sufficient contrast on {background}"
+                )
+
