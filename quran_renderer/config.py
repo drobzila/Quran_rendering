@@ -33,15 +33,25 @@ TITLE_FILE = ROOT_DIR / "title.txt"
 
 # Each preset defines a genuinely contrasting palette, text contrast, and ornament behavior.
 STYLE_PRESETS = {
-    "green": {"name":"زمردي","top":"#062B23","bottom":"#0B4033","text":"#FFF9E8","accent":"#58B99A","info":"#C8DAD1","gold":"#D6B66D","glow":"#56A98B","motif_opacity":0.10,"motion":0.0},
-    "midnight": {"name":"ليلي","top":"#DCEAF7","bottom":"#B9D1E8","text":"#18324B","accent":"#416B91","info":"#36536D","gold":"#9A7736","glow":"#7FA6C8","motif_opacity":0.09,"motion":0.025},
-    "royal": {"name":"ملكي","top":"#211336","bottom":"#38224F","text":"#FFF7E8","accent":"#C6A0F0","info":"#D8CBEA","gold":"#E5C77A","glow":"#A982D5","motif_opacity":0.09,"motion":0.0},
-    "ocean": {"name":"فيروزي عميق","top":"#DDF2F3","bottom":"#B6E0E2","text":"#123C43","accent":"#287A83","info":"#315E63","gold":"#94723A","glow":"#70B9BE","motif_opacity":0.08,"motion":0.018},
-    "sand": {"name":"صحراوي","top":"#F8EEDC","bottom":"#E5D1AE","text":"#38291B","accent":"#8B6334","info":"#66513B","gold":"#A87938","glow":"#C39A58","motif_opacity":0.08,"motion":0.0},
-    "slate": {"name":"رصين","top":"#171D26","bottom":"#303B49","text":"#F5F5F2","accent":"#A9C0D2","info":"#D0D9E1","gold":"#C7A96B","glow":"#879BAE","motif_opacity":0.07,"motion":0.012},
-    "burgundy": {"name":"عنابي","top":"#300D1D","bottom":"#541A32","text":"#FFF5ED","accent":"#D68AAB","info":"#E5C8D4","gold":"#D8B26C","glow":"#B75B83","motif_opacity":0.09,"motion":0.0},
-    "ivory": {"name":"عاجي","top":"#FFF8EC","bottom":"#EDE1CA","text":"#33271D","accent":"#8E6B45","info":"#665442","gold":"#AD8247","glow":"#C5A56B","motif_opacity":0.06,"motion":0.0},
-    "obsidian": {"name":"فضي أسود","top":"#090B0F","bottom":"#20242B","text":"#F7F7F7","accent":"#AEB9C6","info":"#CFD4DB","gold":"#B9C4CF","glow":"#8292A4","motif_opacity":0.055,"motion":0.01},
-    "plum": {"name":"بنفسجي هادئ","top":"#241B35","bottom":"#3A2B50","text":"#F9F3FF","accent":"#BFA6DE","info":"#D9CDE9","gold":"#D8BD84","glow":"#9275BA","motif_opacity":0.075,"motion":0.015},
+    # Dark emerald: warm ivory ayah text with restrained jade and antique-gold details.
+    "green": {"name":"زمردي","top":"#05251F","bottom":"#0B3B32","text":"#F5F1DF","accent":"#83D7B7","info":"#C8DCCF","gold":"#D9B86C","glow":"#42A98A","motif_opacity":0.075,"motion":0.0},
+    # Pale blue parchment: deep navy text keeps the recitation crisp rather than washed out.
+    "midnight": {"name":"ليلي","top":"#DCE8F2","bottom":"#BFD2E3","text":"#17334D","accent":"#315E83","info":"#3D5870","gold":"#8A6A35","glow":"#7CA4C9","motif_opacity":0.065,"motion":0.012},
+    # Royal indigo: soft ivory text, lavender ornament, and a muted gold highlight.
+    "royal": {"name":"ملكي","top":"#17152F","bottom":"#30264F","text":"#F7F0DE","accent":"#C9B6F0","info":"#DCD4ED","gold":"#E4C77A","glow":"#A68BD8","motif_opacity":0.075,"motion":0.0},
+    # Deep teal: cool pearl text and turquoise accents, distinct from the emerald preset.
+    "ocean": {"name":"فيروزي عميق","top":"#062D3A","bottom":"#0B4852","text":"#E6F5F1","accent":"#67C5C3","info":"#C5E1DE","gold":"#D4B36A","glow":"#50AEB0","motif_opacity":0.065,"motion":0.01},
+    # Warm parchment: dark espresso text with earthy bronze details.
+    "sand": {"name":"صحراوي","top":"#F4E8D2","bottom":"#E3CFAC","text":"#342719","accent":"#805A2F","info":"#69553E","gold":"#8F642F","glow":"#C49A5B","motif_opacity":0.055,"motion":0.0},
+    # Graphite blue: cool near-white text and steel-blue ornament.
+    "slate": {"name":"رصين","top":"#171F2B","bottom":"#303D4B","text":"#F1F4F6","accent":"#B7C9D8","info":"#D6DFE7","gold":"#CBB47B","glow":"#8196AA","motif_opacity":0.055,"motion":0.008},
+    # Oxblood and copper: deliberately avoids pink accents.
+    "burgundy": {"name":"عنابي","top":"#2B1018","bottom":"#4A1C25","text":"#F8EFE4","accent":"#D7A56D","info":"#E6D7C8","gold":"#D5B16D","glow":"#B66B45","motif_opacity":0.07,"motion":0.0},
+    # Clean warm ivory: dark brown typography and restrained heritage-gold details.
+    "ivory": {"name":"عاجي","top":"#FFF9EE","bottom":"#EDE0C9","text":"#30271D","accent":"#8B633D","info":"#66513C","gold":"#8F642F","glow":"#C8A66B","motif_opacity":0.045,"motion":0.0},
+    # Near-black charcoal: silver-white typography with cool metallic details.
+    "obsidian": {"name":"فضي أسود","top":"#080B10","bottom":"#1B222B","text":"#EEF2F5","accent":"#B9C6D5","info":"#D2D8E0","gold":"#B7C5D5","glow":"#8194AA","motif_opacity":0.045,"motion":0.006},
+    # Aubergine violet: pale lilac typography and champagne-gold details, not magenta.
+    "plum": {"name":"بنفسجي هادئ","top":"#21172F","bottom":"#392746","text":"#F2ECFA","accent":"#C2A9E8","info":"#D9CFE7","gold":"#D8BF86","glow":"#9B7CC5","motif_opacity":0.06,"motion":0.01},
 }
 MOTIF_KEYS = ["rosette", "eight_point_star", "nested_medallion", "diamond_lattice", "flower", "archwork"]
