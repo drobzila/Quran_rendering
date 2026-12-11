@@ -56,3 +56,8 @@ def test_secondary_text_has_readable_contrast_on_both_gradient_ends():
                     f"{name} {field} does not have sufficient contrast on {background}"
                 )
 
+        for background in (style["top"], style["bottom"]):
+            assert _contrast_ratio(style["gold"], background) >= 3.0, (
+                f"{name} gold divider does not have sufficient contrast on {background}"
+            )
+
