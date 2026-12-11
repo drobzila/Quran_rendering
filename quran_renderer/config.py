@@ -31,24 +31,23 @@ SELECTED_AYAH_FILE = ROOT_DIR / "selected_ayah.json"
 SELECTED_AUDIO_FILE = ROOT_DIR / "selected_audio.txt"
 TITLE_FILE = ROOT_DIR / "title.txt"
 
-# Light presets use pure black ayah text; dark presets retain light text for readability.
 STYLE_PRESETS = {
     # Dark emerald: warm ivory ayah text with restrained jade and antique-gold details.
     "green": {"name":"زمردي","top":"#05251F","bottom":"#0B3B32","text":"#F5F1DF","accent":"#83D7B7","info":"#C8DCCF","gold":"#D9B86C","glow":"#42A98A","motif_opacity":0.075,"motion":0.0},
-    # Pale blue background: black ayah text for clear, strong contrast.
-    "midnight": {"name":"ليلي","top":"#DCE8F2","bottom":"#BFD2E3","text":"#000000","accent":"#315E83","info":"#3D5870","gold":"#8A6A35","glow":"#7CA4C9","motif_opacity":0.065,"motion":0.012},
+    # Pale sky-blue background: black ayah text for clear, strong contrast.
+    "midnight": {"name":"سماوي","top":"#DCE8F2","bottom":"#BFD2E3","text":"#000000","accent":"#274D6E","info":"#34506A","gold":"#6F5226","glow":"#7CA4C9","motif_opacity":0.065,"motion":0.012},
     # Royal indigo: soft ivory text, lavender ornament, and a muted gold highlight.
     "royal": {"name":"ملكي","top":"#17152F","bottom":"#30264F","text":"#F7F0DE","accent":"#C9B6F0","info":"#DCD4ED","gold":"#E4C77A","glow":"#A68BD8","motif_opacity":0.075,"motion":0.0},
-    # Deep teal: cool pearl text and turquoise accents, distinct from the emerald preset.
-    "ocean": {"name":"فيروزي عميق","top":"#062D3A","bottom":"#0B4852","text":"#E6F5F1","accent":"#67C5C3","info":"#C5E1DE","gold":"#D4B36A","glow":"#50AEB0","motif_opacity":0.065,"motion":0.01},
+    # Deep teal: cool pearl text and turquoise accents, bluer than the emerald preset.
+    "ocean": {"name":"فيروزي عميق","top":"#062D3A","bottom":"#0B4852","text":"#E6F5F1","accent":"#67C5C3","info":"#C5E1DE","gold":"#D4B36A","glow":"#4AA3BF","motif_opacity":0.065,"motion":0.01},
     # Warm parchment: pure black ayah text for crisp readability.
-    "sand": {"name":"صحراوي","top":"#F4E8D2","bottom":"#E3CFAC","text":"#000000","accent":"#805A2F","info":"#69553E","gold":"#8F642F","glow":"#C49A5B","motif_opacity":0.055,"motion":0.0},
+    "sand": {"name":"صحراوي","top":"#F4E8D2","bottom":"#E3CFAC","text":"#000000","accent":"#6B4A25","info":"#5E4A34","gold":"#74511F","glow":"#C49A5B","motif_opacity":0.055,"motion":0.0},
     # Graphite blue: cool near-white text and steel-blue ornament.
     "slate": {"name":"رصين","top":"#171F2B","bottom":"#303D4B","text":"#F1F4F6","accent":"#B7C9D8","info":"#D6DFE7","gold":"#CBB47B","glow":"#8196AA","motif_opacity":0.055,"motion":0.008},
     # Oxblood and copper: deliberately avoids pink accents.
     "burgundy": {"name":"عنابي","top":"#2B1018","bottom":"#4A1C25","text":"#F8EFE4","accent":"#D7A56D","info":"#E6D7C8","gold":"#D5B16D","glow":"#B66B45","motif_opacity":0.07,"motion":0.0},
     # Clean warm ivory: pure black ayah text with heritage-gold details.
-    "ivory": {"name":"عاجي","top":"#FFF9EE","bottom":"#EDE0C9","text":"#000000","accent":"#8B633D","info":"#66513C","gold":"#8F642F","glow":"#C8A66B","motif_opacity":0.045,"motion":0.0},
+    "ivory": {"name":"عاجي","top":"#FFF9EE","bottom":"#EDE0C9","text":"#000000","accent":"#74502F","info":"#5C4933","gold":"#74511F","glow":"#C8A66B","motif_opacity":0.045,"motion":0.0},
     # Near-black charcoal: silver-white typography with cool metallic details.
     "obsidian": {"name":"فضي أسود","top":"#080B10","bottom":"#1B222B","text":"#EEF2F5","accent":"#B9C6D5","info":"#D2D8E0","gold":"#B7C5D5","glow":"#8194AA","motif_opacity":0.045,"motion":0.006},
     # Aubergine violet: pale lilac typography and champagne-gold details, not magenta.
