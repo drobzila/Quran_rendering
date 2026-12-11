@@ -42,13 +42,13 @@ STYLE_PRESETS = {
     # Deep teal: cool pearl text and turquoise accents, distinct from the emerald preset.
     "ocean": {"name":"فيروزي عميق","top":"#062D3A","bottom":"#0B4852","text":"#E6F5F1","accent":"#67C5C3","info":"#C5E1DE","gold":"#D4B36A","glow":"#50AEB0","motif_opacity":0.065,"motion":0.01},
     # Warm parchment: dark espresso text with earthy bronze details.
-    "sand": {"name":"صحراوي","top":"#F4E8D2","bottom":"#E3CFAC","text":"#342719","accent":"#805A2F","info":"#69553E","gold":"#A8793B","glow":"#C49A5B","motif_opacity":0.055,"motion":0.0},
+    "sand": {"name":"صحراوي","top":"#F4E8D2","bottom":"#E3CFAC","text":"#342719","accent":"#805A2F","info":"#69553E","gold":"#8F642F","glow":"#C49A5B","motif_opacity":0.055,"motion":0.0},
     # Graphite blue: cool near-white text and steel-blue ornament.
     "slate": {"name":"رصين","top":"#171F2B","bottom":"#303D4B","text":"#F1F4F6","accent":"#B7C9D8","info":"#D6DFE7","gold":"#CBB47B","glow":"#8196AA","motif_opacity":0.055,"motion":0.008},
     # Oxblood and copper: deliberately avoids pink accents.
     "burgundy": {"name":"عنابي","top":"#2B1018","bottom":"#4A1C25","text":"#F8EFE4","accent":"#D7A56D","info":"#E6D7C8","gold":"#D5B16D","glow":"#B66B45","motif_opacity":0.07,"motion":0.0},
     # Clean warm ivory: dark brown typography and restrained heritage-gold details.
-    "ivory": {"name":"عاجي","top":"#FFF9EE","bottom":"#EDE0C9","text":"#30271D","accent":"#8B633D","info":"#66513C","gold":"#A77A3C","glow":"#C8A66B","motif_opacity":0.045,"motion":0.0},
+    "ivory": {"name":"عاجي","top":"#FFF9EE","bottom":"#EDE0C9","text":"#30271D","accent":"#8B633D","info":"#66513C","gold":"#8F642F","glow":"#C8A66B","motif_opacity":0.045,"motion":0.0},
     # Near-black charcoal: silver-white typography with cool metallic details.
     "obsidian": {"name":"فضي أسود","top":"#080B10","bottom":"#1B222B","text":"#EEF2F5","accent":"#B9C6D5","info":"#D2D8E0","gold":"#B7C5D5","glow":"#8194AA","motif_opacity":0.045,"motion":0.006},
     # Aubergine violet: pale lilac typography and champagne-gold details, not magenta.
