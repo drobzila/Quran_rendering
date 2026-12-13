@@ -16,6 +16,25 @@ def get_title():
                 return title
     raise FileNotFoundError(f"ملف عنوان الفيديو غير موجود أو فارغ: {title_file}")
 
+def post_comment(youtube, video_id):
+    comment = """🌿 إذا لامست هذه التلاوة قلبك، فلا تنسَ دعم القناة بالاشتراك والإعجاب، ومشاركة الفيديو ليصل القرآن إلى أكبر عدد ممكن.
+
+ولا تنسوا أهلنا في غزة من الدعاء والتضامن. نسأل الله أن يفرّج عنهم ويحفظهم.
+
+#نسمات_القرآن #غزة #فلسطين"""
+    return youtube.commentThreads().insert(
+        part="snippet",
+        body={
+            "snippet": {
+                "videoId": video_id,
+                "topLevelComment": {
+                    "snippet": {"textOriginal": comment}
+                }
+            }
+        }
+    ).execute()
+
+
 def upload_video(file_path, title, description, publish_at=None):
     if not os.path.exists(file_path): raise FileNotFoundError(file_path)
     youtube = build("youtube", "v3", credentials=load_creds())
@@ -29,6 +48,15 @@ def upload_video(file_path, title, description, publish_at=None):
     print("Scheduled:", status.get("publishAt", "public now"))
     print("Title:", title)
     print(url)
+    if not publish_at:
+        try:
+            post_comment(youtube, response["id"])
+            print("Comment posted. Pin it manually in YouTube Studio.")
+        except Exception as exc:
+            print("WARNING: Video uploaded, but the comment could not be posted:", exc)
+            print("Check the OAuth permissions/scopes and try again.")
+    else:
+        print("Scheduled video: the automatic comment was skipped; post it after publication.")
     with open("youtube_url.txt", "w", encoding="utf-8") as f: f.write(url)
     return response["id"], url
 
