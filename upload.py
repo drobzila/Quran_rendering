@@ -33,4 +33,5 @@ def upload_video(file_path, title, description, publish_at=None):
     return response["id"], url
 
 if __name__ == "__main__":
-    upload_video(os.environ.get("VIDEO_FILE","Quran_Shorts.mp4"), get_title(), "#quran #shorts #قرآن #islam", os.environ.get("PUBLISH_AT","").strip() or None)
+    description = "#quran #shorts #قرآن #islam\n\n#ادخلوا_الكرافانات_إلى_غزة_فوراً"
+    upload_video(os.environ.get("VIDEO_FILE","Quran_Shorts.mp4"), get_title(), description, os.environ.get("PUBLISH_AT","").strip() or None)
