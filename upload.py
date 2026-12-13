@@ -33,5 +33,10 @@ def upload_video(file_path, title, description, publish_at=None):
     return response["id"], url
 
 if __name__ == "__main__":
-    description = "#quran #shorts #قرآن #islam\n\n#ادخلوا_الكرافانات_إلى_غزة_فوراً"
+    description = """#quran #shorts #قرآن #islam
+
+لا تنسوا أهلنا في غزة، فالدعاء والتضامن ونصرة المظلوم واجب إنساني.
+
+#ادخلوا_الكرافانات_إلى_غزة_فوراً
+#غزة #فلسطين #أوقفوا_الحصار #Gaza #Palestine"""
     upload_video(os.environ.get("VIDEO_FILE","Quran_Shorts.mp4"), get_title(), description, os.environ.get("PUBLISH_AT","").strip() or None)
