@@ -48,7 +48,7 @@ jobs:
           printf '%s' '${{ secrets.CLIENT_SECRET }}' > client_secret.json
           printf '%s' '${{ secrets.YT_TOKEN }}' | base64 -d > token.pkl
 
-      - name: Calculate four publishing times
+      - name: Calculate six publishing times
         id: times
         run: |
           python - <<'PY'
@@ -56,7 +56,7 @@ jobs:
           import os
           DZ = timezone(timedelta(hours=1))
           now = datetime.now(timezone.utc).astimezone(DZ)
-          slots = [(10, 0), (14, 0), (18, 0), (21, 0)]
+          slots = [(0, 0), (3, 0), (10, 0), (14, 0), (18, 0), (21, 0)]
           candidates = []
           for offset in range(0, 3):
               day = (now + timedelta(days=offset)).date()
@@ -64,23 +64,23 @@ jobs:
                   dt = datetime(day.year, day.month, day.day, h, m, tzinfo=DZ)
                   if dt > now:
                       candidates.append(dt)
-              if len(candidates) >= 4:
+              if len(candidates) >= 6:
                   break
-          if len(candidates) < 4:
-              raise RuntimeError("Could not calculate four future publishing slots")
+          if len(candidates) < 6:
+              raise RuntimeError("Could not calculate six future publishing slots")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
-              for i, dt in enumerate(candidates[:4], 1):
+              for i, dt in enumerate(candidates[:6], 1):
                   utc = dt.astimezone(timezone.utc)
                   f.write(f"publish{i}={utc.strftime('%Y-%m-%dT%H:%M:%SZ')}\n")
                   f.write(f"local{i}={dt.strftime('%Y-%m-%d %H:%M')}\n")
           print("Algeria time now:", now.isoformat())
-          for dt in candidates[:4]:
+          for dt in candidates[:6]:
               print("Publishing:", dt.isoformat())
           PY
 
-      - name: Render four videos
+      - name: Render six videos
         env:
-          RENDER_COUNT: "4"
+          RENDER_COUNT: "6"
         run: |
           rm -rf media
           rm -f audio_*.mp3 selected_audio.txt selected_ayah.json title.txt youtube_url.txt Quran_Shorts_*.mp4 title_*.txt
@@ -182,6 +182,60 @@ jobs:
           PUBLISH_AT: ${{ steps.times.outputs.publish4 }}
           PUBLISH_LOCAL: ${{ steps.times.outputs.local4 }}
           TITLE_FILE: title_4.txt
+        run: |
+          python - <<'PY'
+          import os, urllib.parse, urllib.request
+          token, chat = os.environ.get("BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
+          if not token or not chat: print("Telegram secrets missing; skipping"); raise SystemExit(0)
+          title = open(os.environ["TITLE_FILE"], encoding="utf-8").read().strip()
+          url = open("youtube_url.txt", encoding="utf-8").read().strip() if os.path.exists("youtube_url.txt") else ""
+          msg = "🌿 نسمات القرآن\n━━━━━━━━━━━━━━━━━━\n✨ تمت جدولة تلاوة قرآنية جديدة!\n\n🎬 " + title + "\n\n📅 موعد النشر بتوقيت الجزائر: " + os.environ["PUBLISH_LOCAL"] + "\n🌍 " + os.environ["PUBLISH_AT"] + " (UTC)\n\n🔗 " + (url or "تمت الجدولة") + "\n\n🤍 اللهم اجعل القرآن نوراً وطمأنينة\n🔔 نسمات القرآن"
+          req = urllib.request.Request("https://api.telegram.org/bot"+token+"/sendMessage", data=urllib.parse.urlencode({"chat_id":chat,"text":msg}).encode(), method="POST")
+          with urllib.request.urlopen(req, timeout=20) as r: print("Telegram:",r.status)
+          PY
+
+      - name: Upload and schedule video 5
+        env:
+          VIDEO_FILE: Quran_Shorts_5.mp4
+          TITLE_FILE: title_5.txt
+          PUBLISH_AT: ${{ steps.times.outputs.publish5 }}
+        run: python upload.py
+
+      - name: Notify Telegram video 5
+        if: success()
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PUBLISH_AT: ${{ steps.times.outputs.publish5 }}
+          PUBLISH_LOCAL: ${{ steps.times.outputs.local5 }}
+          TITLE_FILE: title_5.txt
+        run: |
+          python - <<'PY'
+          import os, urllib.parse, urllib.request
+          token, chat = os.environ.get("BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
+          if not token or not chat: print("Telegram secrets missing; skipping"); raise SystemExit(0)
+          title = open(os.environ["TITLE_FILE"], encoding="utf-8").read().strip()
+          url = open("youtube_url.txt", encoding="utf-8").read().strip() if os.path.exists("youtube_url.txt") else ""
+          msg = "🌿 نسمات القرآن\n━━━━━━━━━━━━━━━━━━\n✨ تمت جدولة تلاوة قرآنية جديدة!\n\n🎬 " + title + "\n\n📅 موعد النشر بتوقيت الجزائر: " + os.environ["PUBLISH_LOCAL"] + "\n🌍 " + os.environ["PUBLISH_AT"] + " (UTC)\n\n🔗 " + (url or "تمت الجدولة") + "\n\n🤍 اللهم اجعل القرآن نوراً وطمأنينة\n🔔 نسمات القرآن"
+          req = urllib.request.Request("https://api.telegram.org/bot"+token+"/sendMessage", data=urllib.parse.urlencode({"chat_id":chat,"text":msg}).encode(), method="POST")
+          with urllib.request.urlopen(req, timeout=20) as r: print("Telegram:",r.status)
+          PY
+
+      - name: Upload and schedule video 6
+        env:
+          VIDEO_FILE: Quran_Shorts_6.mp4
+          TITLE_FILE: title_6.txt
+          PUBLISH_AT: ${{ steps.times.outputs.publish6 }}
+        run: python upload.py
+
+      - name: Notify Telegram video 6
+        if: success()
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PUBLISH_AT: ${{ steps.times.outputs.publish6 }}
+          PUBLISH_LOCAL: ${{ steps.times.outputs.local6 }}
+          TITLE_FILE: title_6.txt
         run: |
           python - <<'PY'
           import os, urllib.parse, urllib.request
