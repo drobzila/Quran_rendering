@@ -78,11 +78,16 @@ def render_two_variants() -> list[str]:
     return outputs
 
 
-def render_four_variants() -> list[str]:
-    """Create four videos with distinct palettes, ornaments and reciters."""
-    styles = random.sample(list(STYLE_PRESETS), 4)
-    motifs = random.sample(MOTIF_KEYS, 4)
-    reciters = random.sample(RECITERS, 4)
+def render_variants(count: int = 4) -> list[str]:
+    """Create multiple videos with distinct palettes and ornaments."""
+    if count < 1:
+        raise ValueError("count must be at least 1")
+    if count > len(STYLE_PRESETS) or count > len(MOTIF_KEYS):
+        raise ValueError("Not enough distinct styles or ornaments for requested video count")
+    styles = random.sample(list(STYLE_PRESETS), count)
+    motifs = random.sample(MOTIF_KEYS, count)
+    # The project currently has four configured reciters; allow safe repeats for six daily videos.
+    reciters = random.choices(RECITERS, k=count)
     outputs = []
     for index, (style_key, motif_key, reciter) in enumerate(zip(styles, motifs, reciters), start=1):
         surah, ayah, text, _ = choose_random_ayah()
@@ -102,5 +107,15 @@ def render_four_variants() -> list[str]:
             notify_exported(get_surah_name(surah), surah, ayah, text, float(MP3(audio).info.length), output, title)
         except Exception as exc:
             logger.warning("تعذر إرسال إشعار Telegram، لكن الفيديو تم تصديره بنجاح: %s", exc)
-    logger.info("اكتمل إنتاج أربعة فيديوهات بآيات وتصاميم وزخارف مختلفة.")
+    logger.info("اكتمل إنتاج %d فيديوهات بآيات وتصاميم وزخارف مختلفة.", count)
     return outputs
+
+
+def render_four_variants() -> list[str]:
+    """Backward-compatible four-video renderer."""
+    return render_variants(4)
+
+
+def render_six_variants() -> list[str]:
+    """Create six videos for the expanded daily publishing schedule."""
+    return render_variants(6)
