@@ -17,12 +17,14 @@ from quran_renderer.scene import QuranScene as _QuranScene, wrap_text, paginate,
 class QuranScene(_QuranScene):
     """Expose the scene in this module so Manim can discover it."""
     pass
-from quran_renderer.render import render_one, render_two_variants, render_four_variants
+from quran_renderer.render import render_one, render_two_variants, render_four_variants, render_six_variants
 
 shorts_output = SHORTS_OUTPUT
 
 if __name__ == "__main__":
-    if os.environ.get("RENDER_COUNT", "0") == "4":
+    if os.environ.get("RENDER_COUNT", "0") == "6":
+        render_six_variants()
+    elif os.environ.get("RENDER_COUNT", "0") == "4":
         render_four_variants()
     elif os.environ.get("RENDER_TWO", "1") == "1":
         render_two_variants()
