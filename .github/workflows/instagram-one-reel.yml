@@ -1,0 +1,68 @@
+name: Instagram Reel - One Video Per Run
+
+on:
+  # Algeria time (UTC+1): 03:00, 10:00, 14:00, 18:00, 21:00, and 00:00.
+  schedule:
+    - cron: "0 2,9,13,17,20,23 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: quran-content-production
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  render-and-publish-one:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install rendering dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y ffmpeg libcairo2-dev libpango1.0-dev libglib2.0-dev pkg-config python3-dev fonts-dejavu-core
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Register Arabic font
+        run: |
+          mkdir -p ~/.fonts
+          cp Amiri-Regular.ttf ~/.fonts/
+          fc-cache -fv
+
+      - name: Render exactly one fresh video
+        env:
+          RENDER_COUNT: "1"
+          RENDER_TWO: "0"
+          OUTPUT_FILE: Quran_Instagram.mp4
+        run: |
+          rm -f Quran_Instagram.mp4 title.txt selected_audio.txt selected_ayah.json
+          python Quran.py
+          test -s Quran_Instagram.mp4
+          test -s title.txt
+
+      - name: Publish the Reel to Instagram
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+          VIDEO_FILE: Quran_Instagram.mp4
+          TITLE_FILE: title.txt
+        run: python instagram_reels.py publish-one
+
+      - name: Save used ayah
+        if: success()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add used_ayahs.json
+          git diff --cached --quiet || git commit -m "Save ayah used for Instagram Reel"
+          git push
