@@ -39,6 +39,12 @@ jobs:
           cp Amiri-Regular.ttf ~/.fonts/
           fc-cache -fv
 
+      - name: Choose a random visual style for Instagram
+        run: |
+          STYLE=$(python -c "import random; from quran_renderer.config import STYLE_PRESETS; print(random.choice(list(STYLE_PRESETS)))")
+          echo "QURAN_STYLE=$STYLE" >> "$GITHUB_ENV"
+          echo "Selected Instagram visual style: $STYLE"
+
       - name: Render exactly one fresh video
         env:
           RENDER_COUNT: "1"
