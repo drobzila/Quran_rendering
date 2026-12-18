@@ -2,14 +2,6 @@ name: Facebook Reels - Manual Test
 
 on:
   workflow_dispatch:
-    inputs:
-      video_number:
-        description: "Rendered video to publish (this test generates one video)"
-        required: true
-        type: choice
-        options:
-          - "1"
-        default: "1"
 
 permissions:
   contents: read
@@ -62,7 +54,7 @@ jobs:
           publish_at = datetime.now(timezone.utc) + timedelta(minutes=20)
           value = publish_at.strftime("%Y-%m-%dT%H:%M:%SZ")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"publish_at={value}\\n")
+              output.write(f"publish_at={value}\n")
           print("Facebook Reel will be scheduled for:", value)
           PY
 
