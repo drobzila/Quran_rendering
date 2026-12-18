@@ -1,10 +1,11 @@
-"""Publish one local MP4 as an Instagram Reel using Meta's resumable upload API.
+"""Prepare and publish Instagram Reels through Meta's resumable upload API.
 
-Required environment:
-  IG_USER_ID, FB_PAGE_ACCESS_TOKEN, VIDEO_FILE, TITLE_FILE
+Commands:
+  python instagram_reels.py prepare       Create/upload six containers for future slots.
+  python instagram_reels.py publish-due   Publish containers whose UTC time has arrived.
 
-This script publishes immediately when invoked. Scheduling is handled separately
-by the GitHub Actions workflow; do not invoke it before the intended publish time.
+The queue is committed to instagram_queue.json so separate GitHub Actions runs
+can publish each Reel at its scheduled time.
 """
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ import json
 import os
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -19,16 +21,18 @@ from urllib.request import Request, urlopen
 
 API_VERSION = "v27.0"
 GRAPH = f"https://graph.facebook.com/{API_VERSION}"
+QUEUE_FILE = Path("instagram_queue.json")
+HASHTAGS = "#quran #قرآن #القرآن #islam #تلاوات"
 
 
 def api_request(url: str, *, data: bytes | None = None,
-                headers: dict[str, str] | None = None) -> dict:
+                headers: dict[str, str] | None = None, timeout: int = 180) -> dict:
     request = Request(
         url, data=data, headers=headers or {},
         method="POST" if data is not None else "GET",
     )
     try:
-        with urlopen(request, timeout=180) as response:
+        with urlopen(request, timeout=timeout) as response:
             raw = response.read()
     except HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")
@@ -50,16 +54,23 @@ def api_request(url: str, *, data: bytes | None = None,
     return result
 
 
-def publish_reel(video_path: Path, caption: str, ig_user_id: str, token: str) -> str:
+def container_status(container_id: str, token: str) -> dict:
+    url = (
+        f"{GRAPH}/{container_id}?"
+        + urlencode({"fields": "status_code,status", "access_token": token})
+    )
+    return api_request(url)
+
+
+def prepare_container(video_path: Path, caption: str, ig_user_id: str, token: str) -> str:
     if not video_path.is_file():
         raise FileNotFoundError(f"Video file not found: {video_path}")
     file_size = video_path.stat().st_size
     if file_size <= 0:
-        raise ValueError("Video file is empty")
+        raise ValueError(f"Video file is empty: {video_path}")
     if file_size > 1_000_000_000:
-        raise ValueError("Instagram Reels video exceeds the 1 GB limit")
+        raise ValueError(f"Instagram Reel exceeds 1 GB: {video_path}")
 
-    # 1) Create a resumable Instagram media container.
     create_data = urlencode({
         "media_type": "REELS",
         "upload_type": "resumable",
@@ -73,7 +84,6 @@ def publish_reel(video_path: Path, caption: str, ig_user_id: str, token: str) ->
     if not container_id or not upload_uri:
         raise RuntimeError(f"Meta did not return a container ID and upload URI: {container}")
 
-    # 2) Upload the local MP4 bytes to the exact URI returned by Meta.
     upload_request = Request(
         upload_uri,
         data=video_path.read_bytes(),
@@ -97,56 +107,151 @@ def publish_reel(video_path: Path, caption: str, ig_user_id: str, token: str) ->
     if upload_result.get("success") is not True:
         raise RuntimeError(f"Meta did not confirm the video upload: {upload_result}")
 
-    # 3) Poll until Meta has finished processing the uploaded video.
-    status_url = (
-        f"{GRAPH}/{container_id}?"
-        + urlencode({"fields": "status_code,status", "access_token": token})
-    )
-    deadline = time.monotonic() + 180
+    deadline = time.monotonic() + 300
     while time.monotonic() < deadline:
-        status = api_request(status_url)
+        status = container_status(str(container_id), token)
         code = status.get("status_code")
-        print(f"Instagram container status: {code} - {status.get('status', '')}")
+        print(f"Container {container_id}: {code} - {status.get('status', '')}")
         if code == "FINISHED":
-            break
+            return str(container_id)
         if code in {"ERROR", "EXPIRED"}:
             raise RuntimeError(f"Instagram container processing failed: {status}")
         time.sleep(5)
-    else:
-        raise TimeoutError("Instagram video processing did not finish within 3 minutes")
+    raise TimeoutError(f"Instagram container {container_id} did not finish within 5 minutes")
 
-    # 4) Publish only after processing has completed.
-    publish_data = urlencode({
-        "creation_id": str(container_id),
-        "access_token": token,
-    }).encode("utf-8")
-    published = api_request(f"{GRAPH}/{ig_user_id}/media_publish", data=publish_data)
-    media_id = published.get("id")
-    if not media_id:
-        raise RuntimeError(f"Meta did not return a published media ID: {published}")
-    return str(media_id)
+
+def write_queue(queue: list[dict]) -> None:
+    temp = QUEUE_FILE.with_suffix(".json.tmp")
+    temp.write_text(json.dumps(queue, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temp.replace(QUEUE_FILE)
+
+
+def prepare_six() -> int:
+    ig_user_id = os.environ.get("IG_USER_ID", "")
+    token = os.environ.get("FB_PAGE_ACCESS_TOKEN", "")
+    if not ig_user_id or not token:
+        raise RuntimeError("IG_USER_ID and FB_PAGE_ACCESS_TOKEN are required")
+
+    queue: list[dict] = []
+    failures = 0
+    for i in range(1, 7):
+        video = Path(os.environ.get(f"VIDEO_FILE_{i}", f"Quran_Shorts_{i}.mp4"))
+        title_file = Path(os.environ.get(f"TITLE_FILE_{i}", f"title_{i}.txt"))
+        publish_at = os.environ.get(f"PUBLISH_AT_{i}", "")
+        if not publish_at:
+            raise RuntimeError(f"PUBLISH_AT_{i} is missing")
+        due = datetime.fromisoformat(publish_at.replace("Z", "+00:00"))
+        if due.tzinfo is None:
+            raise RuntimeError(f"PUBLISH_AT_{i} must include a timezone")
+        if not title_file.is_file():
+            print(f"ERROR Reel {i}: title file missing: {title_file}", file=sys.stderr)
+            failures += 1
+            continue
+        title = title_file.read_text(encoding="utf-8").strip()
+        if not title:
+            print(f"ERROR Reel {i}: title file is empty", file=sys.stderr)
+            failures += 1
+            continue
+        caption = f"{title}\n\n{HASHTAGS}"
+        try:
+            container_id = prepare_container(video, caption, ig_user_id, token)
+            queue.append({
+                "slot": i,
+                "publish_at": due.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "container_id": container_id,
+                "caption": title,
+                "status": "pending",
+            })
+            write_queue(queue)
+            print(f"Prepared Instagram Reel {i}; container {container_id}; due {queue[-1]['publish_at']}")
+        except Exception as exc:
+            failures += 1
+            print(f"ERROR preparing Instagram Reel {i}: {exc}", file=sys.stderr)
+
+    write_queue(queue)
+    print(f"Prepared {len(queue)} Instagram container(s); {failures} failure(s).")
+    return 1 if failures else 0
+
+
+def publish_due() -> int:
+    ig_user_id = os.environ.get("IG_USER_ID", "")
+    token = os.environ.get("FB_PAGE_ACCESS_TOKEN", "")
+    if not ig_user_id or not token:
+        raise RuntimeError("IG_USER_ID and FB_PAGE_ACCESS_TOKEN are required")
+    if not QUEUE_FILE.is_file():
+        print("No Instagram queue found; nothing to publish.")
+        return 0
+
+    queue = json.loads(QUEUE_FILE.read_text(encoding="utf-8"))
+    now = datetime.now(timezone.utc)
+    changed = False
+    failures = 0
+
+    for item in queue:
+        if item.get("status") != "pending":
+            continue
+        due = datetime.fromisoformat(item["publish_at"].replace("Z", "+00:00"))
+        if due > now:
+            continue
+
+        container_id = str(item["container_id"])
+        try:
+            status = container_status(container_id, token)
+            code = status.get("status_code")
+            print(f"Due Reel {item.get('slot')} container {container_id}: {code}")
+            if code == "PUBLISHED":
+                item["status"] = "published"
+                item["published_at"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+                changed = True
+                continue
+            if code in {"ERROR", "EXPIRED"}:
+                item["status"] = "failed"
+                item["error"] = f"Container status: {code}"
+                changed = True
+                failures += 1
+                continue
+            if code != "FINISHED":
+                print(f"Container {container_id} is not ready; will retry on next run.")
+                continue
+
+            publish_data = urlencode({
+                "creation_id": container_id,
+                "access_token": token,
+            }).encode("utf-8")
+            result = api_request(f"{GRAPH}/{ig_user_id}/media_publish", data=publish_data)
+            media_id = result.get("id")
+            if not media_id:
+                # Reconcile a possibly successful publish before retrying.
+                after = container_status(container_id, token)
+                if after.get("status_code") == "PUBLISHED":
+                    item["status"] = "published"
+                    item["published_at"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+                    changed = True
+                    continue
+                raise RuntimeError(f"Meta did not return a media ID: {result}")
+            item["status"] = "published"
+            item["media_id"] = str(media_id)
+            item["published_at"] = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+            changed = True
+            print(f"Published Instagram Reel {item.get('slot')}: media {media_id}")
+        except Exception as exc:
+            failures += 1
+            print(f"ERROR publishing container {container_id}: {exc}", file=sys.stderr)
+
+    if changed:
+        write_queue(queue)
+    print("Instagram queue checked.")
+    return 0 if failures == 0 else 1
 
 
 if __name__ == "__main__":
-    required = ("IG_USER_ID", "FB_PAGE_ACCESS_TOKEN", "VIDEO_FILE", "TITLE_FILE")
-    missing = [name for name in required if not os.environ.get(name)]
-    if missing:
-        raise SystemExit("Missing required environment variables: " + ", ".join(missing))
-
-    video = Path(os.environ["VIDEO_FILE"])
-    title_file = Path(os.environ["TITLE_FILE"])
-    if not title_file.is_file():
-        raise SystemExit(f"Title file not found: {title_file}")
-    caption = title_file.read_text(encoding="utf-8").strip()
-    if not caption:
-        raise SystemExit(f"Caption file is empty: {title_file}")
-
+    command = sys.argv[1] if len(sys.argv) > 1 else ""
     try:
-        media_id = publish_reel(
-            video, caption, os.environ["IG_USER_ID"],
-            os.environ["FB_PAGE_ACCESS_TOKEN"],
-        )
+        if command == "prepare":
+            raise SystemExit(prepare_six())
+        if command == "publish-due":
+            raise SystemExit(publish_due())
+        raise SystemExit("Usage: python instagram_reels.py {prepare|publish-due}")
     except Exception as exc:
-        print(f"Instagram Reel publishing failed: {exc}", file=sys.stderr)
+        print(f"Instagram automation failed: {exc}", file=sys.stderr)
         raise SystemExit(1)
-    print(f"Instagram Reel published successfully. Media ID: {media_id}")
