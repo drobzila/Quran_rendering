@@ -1,0 +1,79 @@
+name: Facebook Reels - Manual Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_number:
+        description: "Rendered video to publish (this test generates one video)"
+        required: true
+        type: choice
+        options:
+          - "1"
+        default: "1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: facebook-reels-manual-test
+  cancel-in-progress: false
+
+jobs:
+  publish-one-facebook-reel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install rendering dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libcairo2-dev libpango1.0-dev libglib2.0-dev pkg-config python3-dev fonts-dejavu-core
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Register Arabic font
+        run: |
+          mkdir -p ~/.fonts
+          cp Amiri-Regular.ttf ~/.fonts/
+          fc-cache -fv
+
+      - name: Render one Quran video
+        env:
+          RENDER_COUNT: "1"
+        run: |
+          rm -f Quran_Shorts_*.mp4 title_*.txt
+          python Quran.py
+          test -s "Quran_Shorts_1.mp4"
+          test -s "title_1.txt"
+
+      - name: Calculate Facebook publishing time
+        id: publish_time
+        run: |
+          python - <<'PY'
+          from datetime import datetime, timedelta, timezone
+          import os
+          publish_at = datetime.now(timezone.utc) + timedelta(minutes=20)
+          value = publish_at.strftime("%Y-%m-%dT%H:%M:%SZ")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"publish_at={value}\\n")
+          print("Facebook Reel will be scheduled for:", value)
+          PY
+
+      - name: Schedule one Facebook Reel
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+          VIDEO_FILE: Quran_Shorts_1.mp4
+          TITLE_FILE: title_1.txt
+          PUBLISH_AT: ${{ steps.publish_time.outputs.publish_at }}
+        run: |
+          test -n "$FB_PAGE_ID" || (echo "::error::FB_PAGE_ID secret is missing"; exit 1)
+          test -n "$FB_PAGE_ACCESS_TOKEN" || (echo "::error::FB_PAGE_ACCESS_TOKEN secret is missing"; exit 1)
+          python facebook_reels.py
