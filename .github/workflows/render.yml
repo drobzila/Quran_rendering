@@ -112,7 +112,7 @@ jobs:
             if VIDEO_FILE="Quran_Shorts_${i}.mp4" TITLE_FILE="title_${i}.txt" PUBLISH_AT="$(eval echo \$PUBLISH$i)" python upload.py; then
               echo "YouTube video $i scheduled successfully."
               if [ -n "$BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
-                if python - <<'PY'
+                if VIDEO_INDEX="$i" TITLE_FILE="title_${i}.txt" PUBLISH_AT="$(eval echo \\$PUBLISH$i)" PUBLISH_LOCAL="$(eval echo \\$LOCAL$i)" python - <<'PY'
           import os, urllib.parse, urllib.request
           i = os.environ.get('VIDEO_INDEX', '')
           token = os.environ['BOT_TOKEN']
