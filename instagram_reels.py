@@ -14,7 +14,20 @@ from urllib.request import Request, urlopen
 API_VERSION = "v27.0"
 GRAPH = f"https://graph.facebook.com/{API_VERSION}"
 QUEUE_FILE = Path("instagram_queue.json")
-HASHTAGS = "#quran #قرآن #القرآن #islam #تلاوات"
+HASHTAGS = "#نسمات_القرآن #القرآن_الكريم #قرآن #تلاوة_خاشعة #آيات_قرآنية #islam #Quran #Reels"
+
+
+def build_instagram_caption(title: str) -> str:
+    """Create an Arabic-first, engaging Instagram caption for a Quran Reel."""
+    clean_title = " ".join(title.split())
+    return (
+        "🌿 نسمات القرآن | ذكرٌ وطمأنينة\n\n"
+        f"📖 {clean_title}\n\n"
+        "خذ لحظة هدوء، واستمع بقلب حاضر، وتدبّر كلام الله.\n"
+        "لعلّ هذه الآيات تكون لك نورًا وسكينة في يومك.\n\n"
+        "🤍 إذا لامستك التلاوة، شاركها مع من تحب، واكتب لنا الآية التي أثّرت فيك.\n\n"
+        + HASHTAGS
+    )
 
 
 def api_request(url: str, *, data: bytes | None = None,
@@ -144,7 +157,7 @@ def prepare_six() -> int:
             print(f"ERROR Reel {i}: title file is empty", file=sys.stderr)
             failures += 1
             continue
-        caption = f"{title}\n\n{HASHTAGS}"
+        caption = build_instagram_caption(title)
         try:
             container_id = prepare_container(video, caption, ig_user_id, token)
             queue.append({
@@ -250,7 +263,7 @@ def publish_one() -> int:
     title = title_file.read_text(encoding="utf-8").strip()
     if not title:
         raise ValueError("Instagram Reel title is empty")
-    caption = f"{title}\n\n{HASHTAGS}"
+    caption = build_instagram_caption(title)
     container_id = prepare_container(video, caption, ig_user_id, token)
     publish_data = urlencode({
         "creation_id": container_id,
