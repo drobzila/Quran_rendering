@@ -1,12 +1,4 @@
-"""Prepare and publish Instagram Reels through Meta's resumable upload API.
-
-Commands:
-  python instagram_reels.py prepare       Create/upload six containers for future slots.
-  python instagram_reels.py publish-due   Publish containers whose UTC time has arrived.
-
-The queue is committed to instagram_queue.json so separate GitHub Actions runs
-can publish each Reel at its scheduled time.
-"""
+"""Upload and immediately publish one Instagram Reel through Meta's resumable API."""
 from __future__ import annotations
 
 import json
@@ -258,7 +250,7 @@ def publish_one() -> int:
     title = title_file.read_text(encoding="utf-8").strip()
     if not title:
         raise ValueError("Instagram Reel title is empty")
-    caption = f"{title}\\n\\n{HASHTAGS}"
+    caption = f"{title}\n\n{HASHTAGS}"
     container_id = prepare_container(video, caption, ig_user_id, token)
     publish_data = urlencode({
         "creation_id": container_id,
