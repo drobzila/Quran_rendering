@@ -175,14 +175,14 @@ jobs:
           publish_utc = datetime.fromisoformat(os.environ["PUBLISH_AT"].replace("Z", "+00:00"))
           publish_local = publish_utc.astimezone(ZoneInfo("Africa/Algiers"))
           msg = (
-              "🌿 نسمات القرآن\\n"
-              "━━━━━━━━━━━━━━━━━━\\n"
-              "✅ تمت جدولة مقطع جديد على Facebook بنجاح!\\n\\n"
-              f"🎬 {title}\\n\\n"
-              "📄 الصفحة: تلاوات روحانية\\n"
-              f"📅 موعد النشر بتوقيت الجزائر: {publish_local:%Y-%m-%d %H:%M}\\n"
-              f"🌍 {publish_utc:%Y-%m-%d %H:%M} UTC\\n\\n"
-              "🤍 اللهم اجعل القرآن نوراً وطمأنينة\\n"
+              "🌿 نسمات القرآن\n"
+              "━━━━━━━━━━━━━━━━━━\n"
+              "✅ تمت جدولة مقطع جديد على Facebook بنجاح!\n\n"
+              f"🎬 {title}\n\n"
+              "📄 الصفحة: تلاوات روحانية\n"
+              f"📅 موعد النشر بتوقيت الجزائر: {publish_local:%Y-%m-%d %H:%M}\n"
+              f"🌍 {publish_utc:%Y-%m-%d %H:%M} UTC\n\n"
+              "🤍 اللهم اجعل القرآن نوراً وطمأنينة\n"
               "🔔 نسمات القرآن"
           )
           data = urllib.parse.urlencode({
