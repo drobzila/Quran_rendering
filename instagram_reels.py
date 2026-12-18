@@ -244,14 +244,44 @@ def publish_due() -> int:
     return 0 if failures == 0 else 1
 
 
+
+def publish_one() -> int:
+    """Render one Reel in the workflow, upload it, and publish it immediately."""
+    ig_user_id = os.environ.get("IG_USER_ID", "")
+    token = os.environ.get("FB_PAGE_ACCESS_TOKEN", "")
+    video = Path(os.environ.get("VIDEO_FILE", "Quran_Instagram.mp4"))
+    title_file = Path(os.environ.get("TITLE_FILE", "title.txt"))
+    if not ig_user_id or not token:
+        raise RuntimeError("IG_USER_ID and FB_PAGE_ACCESS_TOKEN are required")
+    if not title_file.is_file():
+        raise FileNotFoundError(f"Title file not found: {title_file}")
+    title = title_file.read_text(encoding="utf-8").strip()
+    if not title:
+        raise ValueError("Instagram Reel title is empty")
+    caption = f"{title}\\n\\n{HASHTAGS}"
+    container_id = prepare_container(video, caption, ig_user_id, token)
+    publish_data = urlencode({
+        "creation_id": container_id,
+        "access_token": token,
+    }).encode("utf-8")
+    result = api_request(f"{GRAPH}/{ig_user_id}/media_publish", data=publish_data)
+    media_id = result.get("id")
+    if not media_id:
+        raise RuntimeError(f"Meta did not return a published media ID: {result}")
+    print(f"Published one Instagram Reel; container {container_id}; media {media_id}")
+    return 0
+
+
 if __name__ == "__main__":
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     try:
+        if command == "publish-one":
+            raise SystemExit(publish_one())
         if command == "prepare":
             raise SystemExit(prepare_six())
         if command == "publish-due":
             raise SystemExit(publish_due())
-        raise SystemExit("Usage: python instagram_reels.py {prepare|publish-due}")
+        raise SystemExit("Usage: python instagram_reels.py {publish-one|prepare|publish-due}")
     except Exception as exc:
         print(f"Instagram automation failed: {exc}", file=sys.stderr)
         raise SystemExit(1)
