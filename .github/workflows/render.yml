@@ -138,7 +138,7 @@ jobs:
           echo "YouTube scheduling failures: $failures"
 
       - name: Schedule six Facebook Reels
-        if: steps.render.outcome == 'success'
+        if: always() && steps.render.outcome == 'success'
         id: facebook
         env:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
