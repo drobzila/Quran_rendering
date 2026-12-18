@@ -68,7 +68,7 @@ jobs:
             echo "::warning::Telegram credentials missing; Instagram notification skipped."
             exit 0
           fi
-          python - <<'PY'
+          if python - <<'PY'
           import os
           import urllib.parse
           import urllib.request
@@ -78,13 +78,13 @@ jobs:
           title = open("title.txt", encoding="utf-8").read().strip()
           published_local = datetime.now(ZoneInfo("Africa/Algiers"))
           msg = (
-              "🌿 نسمات القرآن\\n"
-              "━━━━━━━━━━━━━━━━━━\\n"
-              "✅ تم نشر Reel جديد على Instagram بنجاح!\\n\\n"
-              f"🎬 {title}\\n\\n"
-              "📷 الحساب: @quran_nassamat\\n"
-              f"📅 وقت النشر بتوقيت الجزائر: {published_local:%Y-%m-%d %H:%M}\\n\\n"
-              "🤍 اللهم اجعل القرآن نوراً وطمأنينة\\n"
+              "🌿 نسمات القرآن\n"
+              "━━━━━━━━━━━━━━━━━━\n"
+              "✅ تم نشر Reel جديد على Instagram بنجاح!\n\n"
+              f"🎬 {title}\n\n"
+              "📷 الحساب: @quran_nassamat\n"
+              f"📅 وقت النشر بتوقيت الجزائر: {published_local:%Y-%m-%d %H:%M}\n\n"
+              "🤍 اللهم اجعل القرآن نوراً وطمأنينة\n"
               "🔔 نسمات القرآن"
           )
           data = urllib.parse.urlencode({
@@ -99,6 +99,11 @@ jobs:
           with urllib.request.urlopen(req, timeout=20) as response:
               print("Telegram Instagram notification:", response.status)
           PY
+          then
+            echo "Telegram Instagram notification sent."
+          else
+            echo "::warning::Telegram Instagram notification failed; continuing."
+          fi
 
       - name: Save used ayah
         if: success()
