@@ -248,6 +248,35 @@ jobs:
           with urllib.request.urlopen(req, timeout=20) as r: print("Telegram:",r.status)
           PY
 
+      - name: Schedule six Facebook Reels
+        if: success()
+        continue-on-error: true
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$FB_PAGE_ID" ] || [ -z "$FB_PAGE_ACCESS_TOKEN" ]; then
+            echo "::warning::Facebook secrets are missing; skipping Facebook Reels."
+            exit 0
+          fi
+
+          for i in 1 2 3 4 5 6; do
+            case "$i" in
+              1) publish_at="${{ steps.times.outputs.publish1 }}" ;;
+              2) publish_at="${{ steps.times.outputs.publish2 }}" ;;
+              3) publish_at="${{ steps.times.outputs.publish3 }}" ;;
+              4) publish_at="${{ steps.times.outputs.publish4 }}" ;;
+              5) publish_at="${{ steps.times.outputs.publish5 }}" ;;
+              6) publish_at="${{ steps.times.outputs.publish6 }}" ;;
+            esac
+
+            echo "Scheduling Facebook Reel $i"
+            VIDEO_FILE="Quran_Shorts_${i}.mp4" \
+            TITLE_FILE="title_${i}.txt" \
+            PUBLISH_AT="$publish_at" \
+            python facebook_reels.py || echo "::warning::Facebook Reel $i could not be scheduled; continuing."
+          done
+
       - name: Commit used ayahs
         if: success()
         run: |
