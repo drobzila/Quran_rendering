@@ -108,11 +108,13 @@ jobs:
         run: |
           failures=0
           for i in 1 2 3 4 5 6; do
+            publish_var="PUBLISH$i"; local_var="LOCAL$i"
+            publish_at="${!publish_var}"; local_at="${!local_var}"
             echo "Uploading and scheduling YouTube video $i"
-            if VIDEO_FILE="Quran_Shorts_${i}.mp4" TITLE_FILE="title_${i}.txt" PUBLISH_AT="$(eval echo \$PUBLISH$i)" python upload.py; then
+            if VIDEO_FILE="Quran_Shorts_${i}.mp4" TITLE_FILE="title_${i}.txt" PUBLISH_AT="$publish_at" python upload.py; then
               echo "YouTube video $i scheduled successfully."
               if [ -n "$BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
-                if VIDEO_INDEX="$i" TITLE_FILE="title_${i}.txt" PUBLISH_AT="$(eval echo \\$PUBLISH$i)" PUBLISH_LOCAL="$(eval echo \\$LOCAL$i)" python - <<'PY'
+                if VIDEO_INDEX="$i" TITLE_FILE="title_${i}.txt" PUBLISH_AT="$publish_at" PUBLISH_LOCAL="$local_at" python - <<'PY'
           import os, urllib.parse, urllib.request
           i = os.environ.get('VIDEO_INDEX', '')
           token = os.environ['BOT_TOKEN']
@@ -155,7 +157,7 @@ jobs:
           fi
           failures=0
           for i in 1 2 3 4 5 6; do
-            publish_at="$(eval echo \$PUBLISH$i)"
+            publish_var="PUBLISH$i"; publish_at="${!publish_var}"
             echo "Scheduling Facebook Reel $i"
             if VIDEO_FILE="Quran_Shorts_${i}.mp4" TITLE_FILE="title_${i}.txt" PUBLISH_AT="$publish_at" python facebook_reels.py; then
               echo "Facebook Reel $i scheduled successfully."
