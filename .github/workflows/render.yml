@@ -79,6 +79,7 @@ jobs:
           PY
 
       - name: Render six videos
+        id: render
         env:
           RENDER_COUNT: "6"
         run: |
@@ -86,202 +87,112 @@ jobs:
           rm -f audio_*.mp3 selected_audio.txt selected_ayah.json title.txt youtube_url.txt Quran_Shorts_*.mp4 title_*.txt
           python Quran.py
 
-      - name: Upload and schedule video 1
-        env:
-          VIDEO_FILE: Quran_Shorts_1.mp4
-          TITLE_FILE: title_1.txt
-          PUBLISH_AT: ${{ steps.times.outputs.publish1 }}
-        run: python upload.py
-
-      - name: Notify Telegram video 1
-        if: success()
+      - name: Schedule six YouTube videos
+        if: steps.render.outcome == 'success'
+        id: youtube
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          PUBLISH_AT: ${{ steps.times.outputs.publish1 }}
-          PUBLISH_LOCAL: ${{ steps.times.outputs.local1 }}
-          TITLE_FILE: title_1.txt
+          PUBLISH1: ${{ steps.times.outputs.publish1 }}
+          PUBLISH2: ${{ steps.times.outputs.publish2 }}
+          PUBLISH3: ${{ steps.times.outputs.publish3 }}
+          PUBLISH4: ${{ steps.times.outputs.publish4 }}
+          PUBLISH5: ${{ steps.times.outputs.publish5 }}
+          PUBLISH6: ${{ steps.times.outputs.publish6 }}
+          LOCAL1: ${{ steps.times.outputs.local1 }}
+          LOCAL2: ${{ steps.times.outputs.local2 }}
+          LOCAL3: ${{ steps.times.outputs.local3 }}
+          LOCAL4: ${{ steps.times.outputs.local4 }}
+          LOCAL5: ${{ steps.times.outputs.local5 }}
+          LOCAL6: ${{ steps.times.outputs.local6 }}
         run: |
-          python - <<'PY'
+          failures=0
+          for i in 1 2 3 4 5 6; do
+            echo "Uploading and scheduling YouTube video $i"
+            if VIDEO_FILE="Quran_Shorts_${i}.mp4" TITLE_FILE="title_${i}.txt" PUBLISH_AT="$(eval echo \$PUBLISH$i)" python upload.py; then
+              echo "YouTube video $i scheduled successfully."
+              if [ -n "$BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
+                if python - <<'PY'
           import os, urllib.parse, urllib.request
-          token, chat = os.environ.get("BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
-          if not token or not chat: print("Telegram secrets missing; skipping"); raise SystemExit(0)
-          title = open(os.environ["TITLE_FILE"], encoding="utf-8").read().strip()
-          url = open("youtube_url.txt", encoding="utf-8").read().strip() if os.path.exists("youtube_url.txt") else ""
-          msg = "🌿 نسمات القرآن\n━━━━━━━━━━━━━━━━━━\n✨ تمت جدولة تلاوة قرآنية جديدة!\n\n🎬 " + title + "\n\n📅 موعد النشر بتوقيت الجزائر: " + os.environ["PUBLISH_LOCAL"] + "\n🌍 " + os.environ["PUBLISH_AT"] + " (UTC)\n\n🔗 " + (url or "تمت الجدولة") + "\n\n🤍 اللهم اجعل القرآن نوراً وطمأنينة\n🔔 نسمات القرآن"
-          req = urllib.request.Request("https://api.telegram.org/bot"+token+"/sendMessage", data=urllib.parse.urlencode({"chat_id":chat,"text":msg}).encode(), method="POST")
-          with urllib.request.urlopen(req, timeout=20) as r: print("Telegram:",r.status)
+          i = os.environ.get('VIDEO_INDEX', '')
+          token = os.environ['BOT_TOKEN']
+          chat = os.environ['TELEGRAM_CHAT_ID']
+          title_file = os.environ['TITLE_FILE']
+          title = open(title_file, encoding='utf-8').read().strip()
+          url = open('youtube_url.txt', encoding='utf-8').read().strip() if os.path.exists('youtube_url.txt') else ''
+          msg = '🌿 نسمات القرآن\n━━━━━━━━━━━━━━━━━━\n✨ تمت جدولة تلاوة قرآنية جديدة!\n\n🎬 ' + title + '\n\n📅 موعد النشر بتوقيت الجزائر: ' + os.environ['PUBLISH_LOCAL'] + '\n🌍 ' + os.environ['PUBLISH_AT'] + ' (UTC)\n\n🔗 ' + (url or 'تمت الجدولة') + '\n\n🤍 اللهم اجعل القرآن نوراً وطمأنينة\n🔔 نسمات القرآن'
+          req = urllib.request.Request('https://api.telegram.org/bot' + token + '/sendMessage', data=urllib.parse.urlencode({'chat_id': chat, 'text': msg}).encode(), method='POST')
+          with urllib.request.urlopen(req, timeout=20) as response: print('Telegram:', response.status)
           PY
-
-      - name: Upload and schedule video 2
-        env:
-          VIDEO_FILE: Quran_Shorts_2.mp4
-          TITLE_FILE: title_2.txt
-          PUBLISH_AT: ${{ steps.times.outputs.publish2 }}
-        run: python upload.py
-
-      - name: Notify Telegram video 2
-        if: success()
-        env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          PUBLISH_AT: ${{ steps.times.outputs.publish2 }}
-          PUBLISH_LOCAL: ${{ steps.times.outputs.local2 }}
-          TITLE_FILE: title_2.txt
-        run: |
-          python - <<'PY'
-          import os, urllib.parse, urllib.request
-          token, chat = os.environ.get("BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
-          if not token or not chat: print("Telegram secrets missing; skipping"); raise SystemExit(0)
-          title = open(os.environ["TITLE_FILE"], encoding="utf-8").read().strip()
-          url = open("youtube_url.txt", encoding="utf-8").read().strip() if os.path.exists("youtube_url.txt") else ""
-          msg = "🌿 نسمات القرآن\n━━━━━━━━━━━━━━━━━━\n✨ تمت جدولة تلاوة قرآنية جديدة!\n\n🎬 " + title + "\n\n📅 موعد النشر بتوقيت الجزائر: " + os.environ["PUBLISH_LOCAL"] + "\n🌍 " + os.environ["PUBLISH_AT"] + " (UTC)\n\n🔗 " + (url or "تمت الجدولة") + "\n\n🤍 اللهم اجعل القرآن نوراً وطمأنينة\n🔔 نسمات القرآن"
-          req = urllib.request.Request("https://api.telegram.org/bot"+token+"/sendMessage", data=urllib.parse.urlencode({"chat_id":chat,"text":msg}).encode(), method="POST")
-          with urllib.request.urlopen(req, timeout=20) as r: print("Telegram:",r.status)
-          PY
-
-      - name: Upload and schedule video 3
-        env:
-          VIDEO_FILE: Quran_Shorts_3.mp4
-          TITLE_FILE: title_3.txt
-          PUBLISH_AT: ${{ steps.times.outputs.publish3 }}
-        run: python upload.py
-
-      - name: Notify Telegram video 3
-        if: success()
-        env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          PUBLISH_AT: ${{ steps.times.outputs.publish3 }}
-          PUBLISH_LOCAL: ${{ steps.times.outputs.local3 }}
-          TITLE_FILE: title_3.txt
-        run: |
-          python - <<'PY'
-          import os, urllib.parse, urllib.request
-          token, chat = os.environ.get("BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
-          if not token or not chat: print("Telegram secrets missing; skipping"); raise SystemExit(0)
-          title = open(os.environ["TITLE_FILE"], encoding="utf-8").read().strip()
-          url = open("youtube_url.txt", encoding="utf-8").read().strip() if os.path.exists("youtube_url.txt") else ""
-          msg = "🌿 نسمات القرآن\n━━━━━━━━━━━━━━━━━━\n✨ تمت جدولة تلاوة قرآنية جديدة!\n\n🎬 " + title + "\n\n📅 موعد النشر بتوقيت الجزائر: " + os.environ["PUBLISH_LOCAL"] + "\n🌍 " + os.environ["PUBLISH_AT"] + " (UTC)\n\n🔗 " + (url or "تمت الجدولة") + "\n\n🤍 اللهم اجعل القرآن نوراً وطمأنينة\n🔔 نسمات القرآن"
-          req = urllib.request.Request("https://api.telegram.org/bot"+token+"/sendMessage", data=urllib.parse.urlencode({"chat_id":chat,"text":msg}).encode(), method="POST")
-          with urllib.request.urlopen(req, timeout=20) as r: print("Telegram:",r.status)
-          PY
-
-      - name: Upload and schedule video 4
-        env:
-          VIDEO_FILE: Quran_Shorts_4.mp4
-          TITLE_FILE: title_4.txt
-          PUBLISH_AT: ${{ steps.times.outputs.publish4 }}
-        run: python upload.py
-
-      - name: Notify Telegram video 4
-        if: success()
-        env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          PUBLISH_AT: ${{ steps.times.outputs.publish4 }}
-          PUBLISH_LOCAL: ${{ steps.times.outputs.local4 }}
-          TITLE_FILE: title_4.txt
-        run: |
-          python - <<'PY'
-          import os, urllib.parse, urllib.request
-          token, chat = os.environ.get("BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
-          if not token or not chat: print("Telegram secrets missing; skipping"); raise SystemExit(0)
-          title = open(os.environ["TITLE_FILE"], encoding="utf-8").read().strip()
-          url = open("youtube_url.txt", encoding="utf-8").read().strip() if os.path.exists("youtube_url.txt") else ""
-          msg = "🌿 نسمات القرآن\n━━━━━━━━━━━━━━━━━━\n✨ تمت جدولة تلاوة قرآنية جديدة!\n\n🎬 " + title + "\n\n📅 موعد النشر بتوقيت الجزائر: " + os.environ["PUBLISH_LOCAL"] + "\n🌍 " + os.environ["PUBLISH_AT"] + " (UTC)\n\n🔗 " + (url or "تمت الجدولة") + "\n\n🤍 اللهم اجعل القرآن نوراً وطمأنينة\n🔔 نسمات القرآن"
-          req = urllib.request.Request("https://api.telegram.org/bot"+token+"/sendMessage", data=urllib.parse.urlencode({"chat_id":chat,"text":msg}).encode(), method="POST")
-          with urllib.request.urlopen(req, timeout=20) as r: print("Telegram:",r.status)
-          PY
-
-      - name: Upload and schedule video 5
-        env:
-          VIDEO_FILE: Quran_Shorts_5.mp4
-          TITLE_FILE: title_5.txt
-          PUBLISH_AT: ${{ steps.times.outputs.publish5 }}
-        run: python upload.py
-
-      - name: Notify Telegram video 5
-        if: success()
-        env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          PUBLISH_AT: ${{ steps.times.outputs.publish5 }}
-          PUBLISH_LOCAL: ${{ steps.times.outputs.local5 }}
-          TITLE_FILE: title_5.txt
-        run: |
-          python - <<'PY'
-          import os, urllib.parse, urllib.request
-          token, chat = os.environ.get("BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
-          if not token or not chat: print("Telegram secrets missing; skipping"); raise SystemExit(0)
-          title = open(os.environ["TITLE_FILE"], encoding="utf-8").read().strip()
-          url = open("youtube_url.txt", encoding="utf-8").read().strip() if os.path.exists("youtube_url.txt") else ""
-          msg = "🌿 نسمات القرآن\n━━━━━━━━━━━━━━━━━━\n✨ تمت جدولة تلاوة قرآنية جديدة!\n\n🎬 " + title + "\n\n📅 موعد النشر بتوقيت الجزائر: " + os.environ["PUBLISH_LOCAL"] + "\n🌍 " + os.environ["PUBLISH_AT"] + " (UTC)\n\n🔗 " + (url or "تمت الجدولة") + "\n\n🤍 اللهم اجعل القرآن نوراً وطمأنينة\n🔔 نسمات القرآن"
-          req = urllib.request.Request("https://api.telegram.org/bot"+token+"/sendMessage", data=urllib.parse.urlencode({"chat_id":chat,"text":msg}).encode(), method="POST")
-          with urllib.request.urlopen(req, timeout=20) as r: print("Telegram:",r.status)
-          PY
-
-      - name: Upload and schedule video 6
-        env:
-          VIDEO_FILE: Quran_Shorts_6.mp4
-          TITLE_FILE: title_6.txt
-          PUBLISH_AT: ${{ steps.times.outputs.publish6 }}
-        run: python upload.py
-
-      - name: Notify Telegram video 6
-        if: success()
-        env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          PUBLISH_AT: ${{ steps.times.outputs.publish6 }}
-          PUBLISH_LOCAL: ${{ steps.times.outputs.local6 }}
-          TITLE_FILE: title_6.txt
-        run: |
-          python - <<'PY'
-          import os, urllib.parse, urllib.request
-          token, chat = os.environ.get("BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
-          if not token or not chat: print("Telegram secrets missing; skipping"); raise SystemExit(0)
-          title = open(os.environ["TITLE_FILE"], encoding="utf-8").read().strip()
-          url = open("youtube_url.txt", encoding="utf-8").read().strip() if os.path.exists("youtube_url.txt") else ""
-          msg = "🌿 نسمات القرآن\n━━━━━━━━━━━━━━━━━━\n✨ تمت جدولة تلاوة قرآنية جديدة!\n\n🎬 " + title + "\n\n📅 موعد النشر بتوقيت الجزائر: " + os.environ["PUBLISH_LOCAL"] + "\n🌍 " + os.environ["PUBLISH_AT"] + " (UTC)\n\n🔗 " + (url or "تمت الجدولة") + "\n\n🤍 اللهم اجعل القرآن نوراً وطمأنينة\n🔔 نسمات القرآن"
-          req = urllib.request.Request("https://api.telegram.org/bot"+token+"/sendMessage", data=urllib.parse.urlencode({"chat_id":chat,"text":msg}).encode(), method="POST")
-          with urllib.request.urlopen(req, timeout=20) as r: print("Telegram:",r.status)
-          PY
+                then echo "Telegram notification sent for video $i."
+                else echo "::warning::Telegram notification failed for video $i; continuing."; fi
+              fi
+            else
+              echo "::error::YouTube scheduling failed for video $i."
+              failures=$((failures + 1))
+            fi
+          done
+          echo "failures=$failures" >> "$GITHUB_OUTPUT"
+          echo "YouTube scheduling failures: $failures"
 
       - name: Schedule six Facebook Reels
-        if: success()
-        continue-on-error: true
+        if: steps.render.outcome == 'success'
+        id: facebook
         env:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+          PUBLISH1: ${{ steps.times.outputs.publish1 }}
+          PUBLISH2: ${{ steps.times.outputs.publish2 }}
+          PUBLISH3: ${{ steps.times.outputs.publish3 }}
+          PUBLISH4: ${{ steps.times.outputs.publish4 }}
+          PUBLISH5: ${{ steps.times.outputs.publish5 }}
+          PUBLISH6: ${{ steps.times.outputs.publish6 }}
         run: |
           if [ -z "$FB_PAGE_ID" ] || [ -z "$FB_PAGE_ACCESS_TOKEN" ]; then
-            echo "::warning::Facebook secrets are missing; skipping Facebook Reels."
+            echo "::error::Facebook secrets are missing."
+            echo "failures=6" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-
+          failures=0
           for i in 1 2 3 4 5 6; do
-            case "$i" in
-              1) publish_at="${{ steps.times.outputs.publish1 }}" ;;
-              2) publish_at="${{ steps.times.outputs.publish2 }}" ;;
-              3) publish_at="${{ steps.times.outputs.publish3 }}" ;;
-              4) publish_at="${{ steps.times.outputs.publish4 }}" ;;
-              5) publish_at="${{ steps.times.outputs.publish5 }}" ;;
-              6) publish_at="${{ steps.times.outputs.publish6 }}" ;;
-            esac
-
+            publish_at="$(eval echo \$PUBLISH$i)"
             echo "Scheduling Facebook Reel $i"
-            VIDEO_FILE="Quran_Shorts_${i}.mp4" \
-            TITLE_FILE="title_${i}.txt" \
-            PUBLISH_AT="$publish_at" \
-            python facebook_reels.py || echo "::warning::Facebook Reel $i could not be scheduled; continuing."
+            if VIDEO_FILE="Quran_Shorts_${i}.mp4" TITLE_FILE="title_${i}.txt" PUBLISH_AT="$publish_at" python facebook_reels.py; then
+              echo "Facebook Reel $i scheduled successfully."
+            else
+              echo "::error::Facebook Reel $i could not be scheduled."
+              failures=$((failures + 1))
+            fi
           done
+          echo "failures=$failures" >> "$GITHUB_OUTPUT"
+          echo "Facebook scheduling failures: $failures"
 
       - name: Commit used ayahs
-        if: success()
+        if: always() && steps.render.outcome == 'success'
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add used_ayahs.json
           git diff --cached --quiet || git commit -m "Update used ayahs"
           git push
+
+      - name: Report publishing result
+        if: always()
+        env:
+          RENDER_OUTCOME: ${{ steps.render.outcome }}
+          YOUTUBE_FAILURES: ${{ steps.youtube.outputs.failures }}
+          FACEBOOK_FAILURES: ${{ steps.facebook.outputs.failures }}
+        run: |
+          if [ "$RENDER_OUTCOME" != "success" ]; then
+            echo "::error::Rendering did not complete; publishing was skipped."
+            exit 1
+          fi
+          yt="${YOUTUBE_FAILURES:-0}"
+          fb="${FACEBOOK_FAILURES:-0}"
+          echo "YouTube failed videos: $yt"
+          echo "Facebook failed Reels: $fb"
+          if [ "$yt" -gt 0 ] || [ "$fb" -gt 0 ]; then
+            echo "::error::One or more platform publishing attempts failed. See logs above."
+            exit 1
+          fi
+          echo "All six videos were scheduled successfully on both platforms."
