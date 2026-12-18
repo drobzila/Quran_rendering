@@ -277,11 +277,38 @@ jobs:
             python facebook_reels.py || echo "::warning::Facebook Reel $i could not be scheduled; continuing."
           done
 
+      - name: Prepare six Instagram Reels
+        if: success()
+        continue-on-error: true
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+          VIDEO_FILE_1: Quran_Shorts_1.mp4
+          VIDEO_FILE_2: Quran_Shorts_2.mp4
+          VIDEO_FILE_3: Quran_Shorts_3.mp4
+          VIDEO_FILE_4: Quran_Shorts_4.mp4
+          VIDEO_FILE_5: Quran_Shorts_5.mp4
+          VIDEO_FILE_6: Quran_Shorts_6.mp4
+          TITLE_FILE_1: title_1.txt
+          TITLE_FILE_2: title_2.txt
+          TITLE_FILE_3: title_3.txt
+          TITLE_FILE_4: title_4.txt
+          TITLE_FILE_5: title_5.txt
+          TITLE_FILE_6: title_6.txt
+          PUBLISH_AT_1: ${{ steps.times.outputs.publish1 }}
+          PUBLISH_AT_2: ${{ steps.times.outputs.publish2 }}
+          PUBLISH_AT_3: ${{ steps.times.outputs.publish3 }}
+          PUBLISH_AT_4: ${{ steps.times.outputs.publish4 }}
+          PUBLISH_AT_5: ${{ steps.times.outputs.publish5 }}
+          PUBLISH_AT_6: ${{ steps.times.outputs.publish6 }}
+        run: python instagram_reels.py prepare
+
       - name: Commit used ayahs
         if: success()
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add used_ayahs.json
+          if [ -f instagram_queue.json ]; then git add instagram_queue.json; fi
           git diff --cached --quiet || git commit -m "Update used ayahs"
           git push
