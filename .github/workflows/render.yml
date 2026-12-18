@@ -143,6 +143,8 @@ jobs:
         env:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           PUBLISH1: ${{ steps.times.outputs.publish1 }}
           PUBLISH2: ${{ steps.times.outputs.publish2 }}
           PUBLISH3: ${{ steps.times.outputs.publish3 }}
@@ -161,6 +163,45 @@ jobs:
             echo "Scheduling Facebook Reel $i"
             if VIDEO_FILE="Quran_Shorts_${i}.mp4" TITLE_FILE="title_${i}.txt" PUBLISH_AT="$publish_at" python facebook_reels.py; then
               echo "Facebook Reel $i scheduled successfully."
+              if [ -n "$BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
+                if VIDEO_INDEX="$i" TITLE_FILE="title_${i}.txt" PUBLISH_AT="$publish_at" python - <<'PY'
+          import os
+          import urllib.parse
+          import urllib.request
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+
+          title = open(os.environ["TITLE_FILE"], encoding="utf-8").read().strip()
+          publish_utc = datetime.fromisoformat(os.environ["PUBLISH_AT"].replace("Z", "+00:00"))
+          publish_local = publish_utc.astimezone(ZoneInfo("Africa/Algiers"))
+          msg = (
+              "🌿 نسمات القرآن\\n"
+              "━━━━━━━━━━━━━━━━━━\\n"
+              "✅ تمت جدولة مقطع جديد على Facebook بنجاح!\\n\\n"
+              f"🎬 {title}\\n\\n"
+              "📄 الصفحة: تلاوات روحانية\\n"
+              f"📅 موعد النشر بتوقيت الجزائر: {publish_local:%Y-%m-%d %H:%M}\\n"
+              f"🌍 {publish_utc:%Y-%m-%d %H:%M} UTC\\n\\n"
+              "🤍 اللهم اجعل القرآن نوراً وطمأنينة\\n"
+              "🔔 نسمات القرآن"
+          )
+          data = urllib.parse.urlencode({
+              "chat_id": os.environ["TELEGRAM_CHAT_ID"],
+              "text": msg,
+          }).encode()
+          req = urllib.request.Request(
+              "https://api.telegram.org/bot" + os.environ["BOT_TOKEN"] + "/sendMessage",
+              data=data,
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=20) as response:
+              print("Telegram Facebook notification:", response.status)
+          PY
+                then echo "Telegram Facebook notification sent for video $i."
+                else echo "::warning::Telegram Facebook notification failed for video $i; continuing."; fi
+              else
+                echo "::warning::Telegram credentials missing; Facebook notification skipped."
+              fi
             else
               echo "::error::Facebook Reel $i could not be scheduled."
               failures=$((failures + 1))
