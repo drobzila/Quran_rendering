@@ -68,6 +68,61 @@ def container_status(container_id: str, token: str) -> dict:
     return api_request(url)
 
 
+
+def ensure_aac_audio(video_path: Path) -> Path:
+    """Return an Instagram-ready MP4, transcoding only the audio when needed."""
+    try:
+        result = subprocess.run(
+            [
+                "ffprobe", "-v", "error", "-show_entries",
+                "stream=codec_type,codec_name", "-of", "json", str(video_path),
+            ],
+            check=True, capture_output=True, text=True, timeout=30,
+        )
+        streams = json.loads(result.stdout).get("streams", [])
+    except FileNotFoundError:
+        raise RuntimeError("ffprobe is missing; install ffmpeg before Instagram upload.") from None
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or "unknown ffprobe error").strip()[-1500:]
+        raise RuntimeError(f"ffprobe could not inspect audio streams: {detail}") from None
+    except (subprocess.TimeoutExpired, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"Could not inspect audio streams ({type(exc).__name__}).") from None
+
+    audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    if not audio:
+        raise ValueError("Rendered Reel has no audio stream.")
+    if audio.get("codec_name") == "aac":
+        return video_path
+
+    converted_path = video_path.with_name(f"{video_path.stem}_instagram_aac{video_path.suffix}")
+    print(
+        f"Converting Instagram audio from {audio.get('codec_name')} to AAC "
+        "while copying the H.264 video stream."
+    )
+    try:
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-i", str(video_path),
+                "-map", "0:v:0", "-map", "0:a:0",
+                "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                "-ar", "44100", "-ac", "2", "-movflags", "+faststart",
+                str(converted_path),
+            ],
+            check=True, capture_output=True, text=True, timeout=600,
+        )
+    except FileNotFoundError:
+        raise RuntimeError("ffmpeg is missing; install ffmpeg to convert Instagram audio to AAC.") from None
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or "unknown ffmpeg error").strip()[-2000:]
+        raise RuntimeError(f"Could not convert Instagram audio to AAC: {detail}") from None
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("Timed out while converting Instagram audio to AAC.") from None
+
+    if not converted_path.is_file() or converted_path.stat().st_size <= 0:
+        raise RuntimeError("FFmpeg did not produce a valid AAC-converted Instagram video.")
+    return converted_path
+
+
 def inspect_video(video_path: Path) -> dict:
     """Validate the rendered MP4 before sending it to Meta and log useful diagnostics."""
     file_size = video_path.stat().st_size
@@ -128,6 +183,7 @@ def inspect_video(video_path: Path) -> dict:
 def prepare_container(video_path: Path, caption: str, ig_user_id: str, token: str) -> str:
     if not video_path.is_file():
         raise FileNotFoundError(f"Video file not found: {video_path}")
+    video_path = ensure_aac_audio(video_path)
     video_info = inspect_video(video_path)
     file_size = video_path.stat().st_size
     if file_size <= 0:
