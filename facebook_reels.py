@@ -90,8 +90,8 @@ def publish_reel(video_path: Path, title: str, publish_at: str, page_id: str, to
     # Phase 3: schedule the Reel.
     description = (
         "#quran #shorts #قرآن #islam\n\n"
-        "لا تنسوا أهلنا في غزة، فالدعاء والتضامن ونصرة المظلوم واجب إنساني.\n\n"
-        "#غزة #فلسطين"
+        "لا تنسوا أهلنا في غـ.ـزة، فالدعاء والتضامن ونصرة المظلوم واجب إنساني.\n\n"
+        "#غـ.ـزة #فلسـ.ـطين"
     )
     finish_data = {
         "upload_phase": "finish",
