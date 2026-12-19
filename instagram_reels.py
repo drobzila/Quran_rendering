@@ -70,7 +70,6 @@ def container_status(container_id: str, token: str) -> dict:
 
 def inspect_video(video_path: Path) -> dict:
     """Validate the rendered MP4 before sending it to Meta and log useful diagnostics."""
-    video_info = inspect_video(video_path)
     file_size = video_path.stat().st_size
     try:
         result = subprocess.run(
@@ -129,6 +128,7 @@ def inspect_video(video_path: Path) -> dict:
 def prepare_container(video_path: Path, caption: str, ig_user_id: str, token: str) -> str:
     if not video_path.is_file():
         raise FileNotFoundError(f"Video file not found: {video_path}")
+    video_info = inspect_video(video_path)
     file_size = video_path.stat().st_size
     if file_size <= 0:
         raise ValueError(f"Video file is empty: {video_path}")
