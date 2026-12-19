@@ -63,7 +63,7 @@ def upload_video(file_path, title, description, publish_at=None):
 if __name__ == "__main__":
     description = """#quran #shorts #قرآن #islam
 
-لا تنسوا أهلنا في غزة، فالدعاء والتضامن ونصرة المظلوم واجب إنساني.
+لا تنسوا أهلنا في غـ.ـزة، فالدعاء والتضامن ونصرة المظلوم واجب إنساني.
 
-#غزة #فلسطين"""
+#غـ.ـزة #فلسـ.ـطين"""
     upload_video(os.environ.get("VIDEO_FILE","Quran_Shorts.mp4"), get_title(), description, os.environ.get("PUBLISH_AT","").strip() or None)
