@@ -117,5 +117,27 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add used_ayahs.json
-          git diff --cached --quiet || git commit -m "Save ayah used for Instagram Reel"
-          git push
+          if git diff --cached --quiet; then
+            echo "No new used-ayah changes to save."
+            exit 0
+          fi
+          git commit -m "Save ayah used for Instagram Reel"
+
+          # The remote main branch may have advanced while this Reel was rendering.
+          # Rebase the local commit onto the latest main before pushing; never force-push.
+          for attempt in 1 2 3; do
+            git fetch origin main
+            if ! git rebase origin/main; then
+              echo "::error::Could not safely rebase the used-ayah update onto origin/main."
+              git rebase --abort || true
+              exit 1
+            fi
+            if git push origin HEAD:main; then
+              echo "Used ayah saved successfully."
+              exit 0
+            fi
+            echo "Push attempt $attempt failed; refreshing main and retrying."
+            sleep $((attempt * 3))
+          done
+          echo "::error::Could not push used_ayahs.json after 3 safe attempts."
+          exit 1
