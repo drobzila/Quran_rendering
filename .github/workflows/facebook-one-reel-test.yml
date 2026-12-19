@@ -1,0 +1,121 @@
+name: Facebook Reel - One Video Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_publish:
+        description: "Confirm that one Reel will be scheduled on the Facebook Page."
+        required: true
+        type: boolean
+        default: false
+
+concurrency:
+  group: quran-content-production
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  render-and-schedule-one:
+    if: inputs.confirm_publish == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install rendering dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y ffmpeg libcairo2-dev libpango1.0-dev libglib2.0-dev pkg-config python3-dev fonts-dejavu-core
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Register Arabic font
+        run: |
+          mkdir -p ~/.fonts
+          cp Amiri-Regular.ttf ~/.fonts/
+          fc-cache -fv
+
+      - name: Choose a random visual style
+        run: |
+          STYLE=$(python -c "import random; from quran_renderer.config import STYLE_PRESETS; print(random.choice(list(STYLE_PRESETS)))")
+          echo "QURAN_STYLE=$STYLE" >> "$GITHUB_ENV"
+          echo "Selected Facebook test style: $STYLE"
+
+      - name: Render exactly one fresh video
+        env:
+          RENDER_COUNT: "1"
+          RENDER_TWO: "0"
+          OUTPUT_FILE: Quran_Facebook_Test.mp4
+        run: |
+          rm -f Quran_Facebook_Test.mp4 title.txt selected_audio.txt selected_ayah.json
+          python Quran.py
+          test -s Quran_Facebook_Test.mp4
+          test -s title.txt
+
+      - name: Calculate a safe scheduled publishing time
+        id: schedule
+        run: |
+          python - <<'PY'
+          from datetime import datetime, timedelta, timezone
+          import os
+          publish_at = datetime.now(timezone.utc) + timedelta(minutes=20)
+          value = publish_at.strftime("%Y-%m-%dT%H:%M:%SZ")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"publish_at={value}\n")
+          print("Facebook test Reel will be scheduled for:", value)
+          PY
+
+      - name: Schedule one Facebook Reel
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+          VIDEO_FILE: Quran_Facebook_Test.mp4
+          TITLE_FILE: title.txt
+          PUBLISH_AT: ${{ steps.schedule.outputs.publish_at }}
+        run: |
+          if [ -z "$FB_PAGE_ID" ] || [ -z "$FB_PAGE_ACCESS_TOKEN" ]; then
+            echo "::error::FB_PAGE_ID or FB_PAGE_ACCESS_TOKEN is missing."
+            exit 1
+          fi
+          python facebook_reels.py
+
+      - name: Save used ayah
+        if: success()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add used_ayahs.json
+          if git diff --cached --quiet; then
+            echo "No new used-ayah changes to save."
+            exit 0
+          fi
+          git commit -m "Save ayah used for Facebook test Reel"
+
+          # Rebase safely if main advanced while the video was rendering.
+          for attempt in 1 2 3; do
+            git fetch origin main
+            if ! git rebase origin/main; then
+              echo "::error::Could not safely rebase the used-ayah update."
+              git rebase --abort || true
+              exit 1
+            fi
+            if git push origin HEAD:main; then
+              echo "Used ayah saved successfully."
+              exit 0
+            fi
+            echo "Push attempt $attempt failed; refreshing main and retrying."
+            sleep $((attempt * 3))
+          done
+          echo "::error::Could not save used_ayah.json after 3 attempts."
+          exit 1
+
+    
