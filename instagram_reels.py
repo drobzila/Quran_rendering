@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import time
 from datetime import datetime, timezone
@@ -67,6 +68,64 @@ def container_status(container_id: str, token: str) -> dict:
     return api_request(url)
 
 
+def inspect_video(video_path: Path) -> dict:
+    """Validate the rendered MP4 before sending it to Meta and log useful diagnostics."""
+    video_info = inspect_video(video_path)
+    file_size = video_path.stat().st_size
+    try:
+        result = subprocess.run(
+            [
+                "ffprobe", "-v", "error", "-show_entries",
+                "format=format_name,duration,size:stream=index,codec_type,codec_name,width,height,pix_fmt,r_frame_rate,sample_rate,channels",
+                "-of", "json", str(video_path),
+            ],
+            check=True, capture_output=True, text=True, timeout=30,
+        )
+        probe = json.loads(result.stdout)
+    except FileNotFoundError:
+        raise RuntimeError("ffprobe is missing; install ffmpeg before Instagram upload.") from None
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or "unknown ffprobe error").strip()[-1500:]
+        raise RuntimeError(f"ffprobe could not read the rendered MP4: {detail}") from None
+    except (subprocess.TimeoutExpired, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"Could not inspect rendered MP4 ({type(exc).__name__}).") from None
+
+    streams = probe.get("streams", [])
+    video_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
+    audio_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    if not video_stream:
+        raise ValueError("Rendered MP4 has no video stream.")
+    if video_stream.get("codec_name") != "h264":
+        raise ValueError(f"Instagram requires H.264 video; found {video_stream.get('codec_name')}.")
+    if not audio_stream:
+        raise ValueError("Rendered Reel has no audio stream.")
+    if audio_stream.get("codec_name") != "aac":
+        raise ValueError(f"Instagram expects AAC audio; found {audio_stream.get('codec_name')}.")
+    width, height = video_stream.get("width", 0), video_stream.get("height", 0)
+    if not width or not height or height <= width:
+        raise ValueError(f"Reel must be portrait; detected dimensions {width}x{height}.")
+    duration = float(probe.get("format", {}).get("duration") or 0)
+    if duration <= 0:
+        raise ValueError("Rendered MP4 has an invalid or missing duration.")
+
+    summary = {
+        "file": video_path.name,
+        "size_mb": round(file_size / 1_000_000, 2),
+        "duration_seconds": round(duration, 2),
+        "width": width,
+        "height": height,
+        "video_codec": video_stream.get("codec_name"),
+        "pixel_format": video_stream.get("pix_fmt"),
+        "frame_rate": video_stream.get("r_frame_rate"),
+        "audio_codec": audio_stream.get("codec_name"),
+        "sample_rate": audio_stream.get("sample_rate"),
+        "channels": audio_stream.get("channels"),
+        "container": probe.get("format", {}).get("format_name"),
+    }
+    print("Instagram video preflight:", json.dumps(summary, ensure_ascii=False))
+    return summary
+
+
 def prepare_container(video_path: Path, caption: str, ig_user_id: str, token: str) -> str:
     if not video_path.is_file():
         raise FileNotFoundError(f"Video file not found: {video_path}")
@@ -105,12 +164,12 @@ def prepare_container(video_path: Path, caption: str, ig_user_id: str, token: st
             upload_result = json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"Instagram upload HTTP {exc.code}: {detail}") from None
+        raise RuntimeError(f"Instagram upload HTTP {exc.code} for container {container_id}; video preflight={json.dumps(video_info, ensure_ascii=False)}; Meta response={detail}") from None
     except URLError as exc:
         raise RuntimeError(f"Network error uploading Reel: {exc.reason}") from None
 
     if upload_result.get("success") is not True:
-        raise RuntimeError(f"Meta did not confirm the video upload: {upload_result}")
+        raise RuntimeError(f"Meta did not confirm upload for container {container_id}; video preflight={json.dumps(video_info, ensure_ascii=False)}; response={upload_result}")
 
     deadline = time.monotonic() + 300
     while time.monotonic() < deadline:
