@@ -1,9 +1,9 @@
 name: Instagram Reel - One Video Per Run
 
 on:
-  # Algeria time (UTC+1): 03:00, 10:00, 14:00, 18:00, 21:00, and 00:00.
+  # Algeria time (UTC+1): 06:00, 09:00, 12:00, 15:00, 18:00, and 21:00.
   schedule:
-    - cron: "0 2,9,13,17,20,23 * * *"
+    - cron: "0 5,8,11,14,17,20 * * *"
   workflow_dispatch:
 
 concurrency:
