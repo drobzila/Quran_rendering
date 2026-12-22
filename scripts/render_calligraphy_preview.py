@@ -20,10 +20,13 @@ from quran_renderer.mp3quran import prepare_ayah_preview
 def choose_preview_ayah() -> tuple[int, int, str]:
     used = load_used()
     candidates = []
-    for surah_no, surah in enumerate(QURAN_DATA["data"]["surahs"], start=1):
+    # Start with short surahs from Ad-Duha (93) through An-Nas (114).
+    # This keeps the first timing/render tests compact and easy to inspect.
+    for surah_no in range(93, 115):
+        surah = QURAN_DATA["data"]["surahs"][surah_no - 1]
         for ayah_no, item in enumerate(surah["ayahs"], start=1):
             text = " ".join(item["text"].split())
-            if f"{surah_no}:{ayah_no}" not in used and len(text) >= 65:
+            if f"{surah_no}:{ayah_no}" not in used and text:
                 candidates.append((surah_no, ayah_no, item["text"]))
     if not candidates:
         raise RuntimeError("لا توجد آيات مناسبة للمعاينة في قائمة الآيات الحالية.")
