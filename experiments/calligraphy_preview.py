@@ -20,9 +20,11 @@ class CalligraphyPreview(Scene):
     """Reveal Arabic words with a gentle calligraphic stroke and light underline."""
 
     def construct(self):
-        selected = json.loads(SELECTED_AYAH_FILE.read_text(encoding="utf-8"))
+        ayah_file = Path(os.environ.get("QURAN_PREVIEW_AYAH_FILE", str(SELECTED_AYAH_FILE)))
+        audio_file = Path(os.environ.get("QURAN_PREVIEW_AUDIO_FILE", str(SELECTED_AUDIO_FILE)))
+        selected = json.loads(ayah_file.read_text(encoding="utf-8"))
         surah, ayah, ayah_text = selected["surah"], selected["ayah"], selected["text"]
-        audio_path = SELECTED_AUDIO_FILE.read_text(encoding="utf-8").strip()
+        audio_path = audio_file.read_text(encoding="utf-8").strip()
         audio_length = float(MP3(audio_path).info.length)
 
         style_key = os.environ.get("QURAN_STYLE", "ivory")
