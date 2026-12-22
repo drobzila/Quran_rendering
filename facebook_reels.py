@@ -87,12 +87,10 @@ def publish_reel(video_path: Path, title: str, publish_at: str, page_id: str, to
     if upload_result.get("success") is not True:
         raise RuntimeError(f"Meta did not confirm video upload: {upload_result}")
 
-    # Phase 3: schedule the Reel.
-    description = (
-        "#quran #shorts #قرآن #islam\n\n"
-        "لا تنسوا أهلنا في غـ.ـزة، فالدعاء والتضامن ونصرة المظلوم واجب إنساني.\n\n"
-        "#غـ.ـزة #فلسـ.ـطين"
-    )
+    # Phase 3: schedule the Reel with the exact Instagram caption format.
+    from instagram_reels import build_instagram_caption
+    description = build_instagram_caption(title)
+
     finish_data = {
         "upload_phase": "finish",
         "video_id": str(video_id),
