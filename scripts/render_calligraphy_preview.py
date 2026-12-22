@@ -22,7 +22,9 @@ def main() -> Path:
     reciter = random.choice(RECITERS)
 
     surah, ayah, text, _ = choose_random_ayah(reciter=reciter)
-    SELECTED_AYAH_FILE.write_text(
+    preview_ayah_file = ROOT_DIR / "previews" / "selected_ayah.json"
+    preview_audio_file = ROOT_DIR / "previews" / "selected_audio.txt"
+    preview_ayah_file.write_text(
         json.dumps({"surah": surah, "ayah": ayah, "text": text},
                    ensure_ascii=False, indent=2),
         encoding="utf-8",
@@ -30,12 +32,14 @@ def main() -> Path:
     audio_path = ROOT_DIR / "previews" / f"calligraphy_{surah}_{ayah}.mp3"
     audio_path.parent.mkdir(parents=True, exist_ok=True)
     downloaded = download_audio(surah, ayah, str(audio_path), reciter=reciter)
-    SELECTED_AUDIO_FILE.write_text(downloaded, encoding="utf-8")
+    preview_audio_file.write_text(downloaded, encoding="utf-8")
 
     env = os.environ.copy()
     env["QURAN_STYLE"] = style_key
     env["QURAN_MOTIF"] = motif_key
     env["QURAN_RECITER"] = reciter
+    env["QURAN_PREVIEW_AYAH_FILE"] = str(preview_ayah_file)
+    env["QURAN_PREVIEW_AUDIO_FILE"] = str(preview_audio_file)
     scene_file = ROOT_DIR / "experiments" / "calligraphy_preview.py"
     scene_name = f"CalligraphyPreview_{surah}_{ayah}"
     subprocess.run(
