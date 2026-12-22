@@ -13,7 +13,6 @@ This experiment is isolated from the production renderer and publishing workflow
 From the repository root:
 
 ```powershell
-$env:PYTHONPATH = (Get-Location).Path
 python scripts/render_calligraphy_preview.py
 ```
 
