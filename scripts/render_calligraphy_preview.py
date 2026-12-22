@@ -22,6 +22,7 @@ def main() -> Path:
     reciter = random.choice(RECITERS)
 
     surah, ayah, text, _ = choose_random_ayah(reciter=reciter)
+    (ROOT_DIR / "previews").mkdir(parents=True, exist_ok=True)
     preview_ayah_file = ROOT_DIR / "previews" / "selected_ayah.json"
     preview_audio_file = ROOT_DIR / "previews" / "selected_audio.txt"
     preview_ayah_file.write_text(
