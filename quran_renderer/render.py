@@ -111,7 +111,7 @@ def render_variants(count: int = 4) -> list[str]:
         raise ValueError("Not enough distinct styles or ornaments for requested video count")
     styles = random.sample(list(STYLE_PRESETS), count)
     motifs = random.sample(MOTIF_KEYS, count)
-    # The project currently has four configured reciters; allow safe repeats for six daily videos.
+    # Each video in a batch receives a different reciter.
     reciters = _choose_reciters(count)
     outputs = []
     for index, (style_key, motif_key, reciter) in enumerate(zip(styles, motifs, reciters), start=1):
