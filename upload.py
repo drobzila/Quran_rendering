@@ -61,9 +61,8 @@ def upload_video(file_path, title, description, publish_at=None):
     return response["id"], url
 
 if __name__ == "__main__":
-    description = """#quran #shorts #قرآن #islam
+    from instagram_reels import build_instagram_caption
 
-لا تنسوا أهلنا في غـ.ـزة، فالدعاء والتضامن ونصرة المظلوم واجب إنساني.
-
-#غـ.ـزة #فلسـ.ـطين"""
-    upload_video(os.environ.get("VIDEO_FILE","Quran_Shorts.mp4"), get_title(), description, os.environ.get("PUBLISH_AT","").strip() or None)
+    title = get_title()
+    description = build_instagram_caption(title)
+    upload_video(os.environ.get("VIDEO_FILE","Quran_Shorts.mp4"), title, description, os.environ.get("PUBLISH_AT","").strip() or None)
