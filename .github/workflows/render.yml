@@ -48,7 +48,7 @@ jobs:
           printf '%s' '${{ secrets.CLIENT_SECRET }}' > client_secret.json
           printf '%s' '${{ secrets.YT_TOKEN }}' | base64 -d > token.pkl
 
-      - name: Calculate six publishing times
+      - name: Calculate publishing times (six Facebook, three YouTube)
         id: times
         run: |
           python - <<'PY'
@@ -73,9 +73,26 @@ jobs:
                   utc = dt.astimezone(timezone.utc)
                   f.write(f"publish{i}={utc.strftime('%Y-%m-%dT%H:%M:%SZ')}\n")
                   f.write(f"local{i}={dt.strftime('%Y-%m-%d %H:%M')}\n")
+          yt_slots = [(9, 0), (15, 0), (21, 0)]
+          yt_candidates = []
+          for offset in range(0, 3):
+              day = (now + timedelta(days=offset)).date()
+              for h, m in yt_slots:
+                  dt = datetime(day.year, day.month, day.day, h, m, tzinfo=DZ)
+                  if dt > now:
+                      yt_candidates.append(dt)
+              if len(yt_candidates) >= 3:
+                  break
+          if len(yt_candidates) < 3:
+              raise RuntimeError("Could not calculate three future YouTube publishing slots")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              for i, dt in enumerate(yt_candidates[:3], 1):
+                  utc = dt.astimezone(timezone.utc)
+                  f.write(f"yt_publish{i}={utc.strftime('%Y-%m-%dT%H:%M:%SZ')}\\n")
+                  f.write(f"yt_local{i}={dt.strftime('%Y-%m-%d %H:%M')}\\n")
           print("Algeria time now:", now.isoformat())
-          for dt in candidates[:6]:
-              print("Publishing:", dt.isoformat())
+          print("Facebook slots:", [dt.isoformat() for dt in candidates[:6]])
+          print("YouTube slots:", [dt.isoformat() for dt in yt_candidates[:3]])
           PY
 
       - name: Render six videos
@@ -131,27 +148,21 @@ jobs:
           echo "TikTok queue upload failures: $failures"
           echo "TikTok review queue step completed; no TikTok post was published."
 
-      - name: Schedule six YouTube videos
+      - name: Schedule three YouTube videos
         if: steps.render.outcome == 'success'
         id: youtube
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          PUBLISH1: ${{ steps.times.outputs.publish1 }}
-          PUBLISH2: ${{ steps.times.outputs.publish2 }}
-          PUBLISH3: ${{ steps.times.outputs.publish3 }}
-          PUBLISH4: ${{ steps.times.outputs.publish4 }}
-          PUBLISH5: ${{ steps.times.outputs.publish5 }}
-          PUBLISH6: ${{ steps.times.outputs.publish6 }}
-          LOCAL1: ${{ steps.times.outputs.local1 }}
-          LOCAL2: ${{ steps.times.outputs.local2 }}
-          LOCAL3: ${{ steps.times.outputs.local3 }}
-          LOCAL4: ${{ steps.times.outputs.local4 }}
-          LOCAL5: ${{ steps.times.outputs.local5 }}
-          LOCAL6: ${{ steps.times.outputs.local6 }}
+          PUBLISH1: ${{ steps.times.outputs.yt_publish1 }}
+          PUBLISH2: ${{ steps.times.outputs.yt_publish2 }}
+          PUBLISH3: ${{ steps.times.outputs.yt_publish3 }}
+          LOCAL1: ${{ steps.times.outputs.yt_local1 }}
+          LOCAL2: ${{ steps.times.outputs.yt_local2 }}
+          LOCAL3: ${{ steps.times.outputs.yt_local3 }}
         run: |
           failures=0
-          for i in 1 2 3 4 5 6; do
+          for i in 1 2 3; do
             publish_var="PUBLISH$i"; local_var="LOCAL$i"
             publish_at="${!publish_var}"; local_at="${!local_var}"
             echo "Uploading and scheduling YouTube video $i"
@@ -282,4 +293,4 @@ jobs:
             echo "::error::One or more platform publishing attempts failed. See logs above."
             exit 1
           fi
-          echo "All six videos were scheduled successfully on both platforms."
+          echo "Three YouTube videos and six Facebook Reels were scheduled successfully."
