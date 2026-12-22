@@ -5,14 +5,17 @@ from mutagen.mp3 import MP3
 from .config import RECITER
 
 RECITER_NAMES = {
-    "ar.husary": "الحصري",
+    "ar.husary": "محمود خليل الحصري",
     "ar.abdulbasitmurattal": "عبد الباسط عبد الصمد",
-    "ar.minshawi": "المنشاوي",
+    "ar.minshawi": "محمد صديق المنشاوي",
     "ar.mahermuaiqly": "ماهر المعيقلي",
+    "ar.alafasy": "مشاري العفاسي",
+    "ar.muhammadayyoub": "محمد أيوب",
 }
 
-def download_audio(surah: int, ayah: int, filename: str) -> str:
-    reciter = os.environ.get("QURAN_RECITER", RECITER)
+def download_audio(surah: int, ayah: int, filename: str, reciter: str | None = None) -> str:
+    """Download the ayah using the explicitly selected reciter when provided."""
+    reciter = reciter or os.environ.get("QURAN_RECITER", RECITER)
     url = f"https://api.alquran.cloud/v1/ayah/{surah}:{ayah}/{reciter}"
     response = requests.get(url, timeout=20)
     response.raise_for_status()
