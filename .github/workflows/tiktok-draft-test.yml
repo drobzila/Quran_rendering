@@ -1,4 +1,4 @@
-name: TikTok Single Draft Upload Test
+name: TikTok Direct Post - Render Video For Review
 
 on:
   workflow_dispatch:
@@ -7,11 +7,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: tiktok-single-draft-upload-test
+  group: tiktok-direct-post-render
   cancel-in-progress: false
 
 jobs:
-  render-and-upload-draft:
+  render-video:
     runs-on: ubuntu-latest
     timeout-minutes: 90
 
@@ -37,7 +37,7 @@ jobs:
           cp Amiri-Regular.ttf ~/.fonts/
           fc-cache -fv
 
-      - name: Render exactly one TikTok video
+      - name: Render one TikTok video
         id: render
         env:
           RENDER_TWO: "0"
@@ -48,47 +48,17 @@ jobs:
           size=$(stat -c%s Quran_TikTok.mp4)
           echo "Rendered video size: $size bytes"
           if [ "$size" -gt $((64 * 1024 * 1024)) ]; then
-            echo "::error::Video exceeds the Worker upload limit of 64 MiB."
+            echo "::error::Video exceeds the 64 MiB Direct Post upload limit."
             exit 1
           fi
 
-      - name: Upload video to TikTok inbox as a draft
+      - name: Save video for review and Direct Post
         if: steps.render.outcome == 'success'
-        env:
-          TIKTOK_UPLOAD_SECRET: ${{ secrets.TIKTOK_UPLOAD_SECRET }}
-        run: |
-          if [ -z "$TIKTOK_UPLOAD_SECRET" ]; then
-            echo "::error::Repository secret TIKTOK_UPLOAD_SECRET is missing."
-            exit 1
-          fi
-
-          curl --silent --show-error --fail-with-body \
-            --max-time 300 \
-            --request POST \
-            --header "Content-Type: video/mp4" \
-            --header "X-Nasamat-Upload-Key: $TIKTOK_UPLOAD_SECRET" \
-            --data-binary "@Quran_TikTok.mp4" \
-            "https://calm-rice-36cb.lesquatrefreresazri.workers.dev/api/tiktok/upload" \
-            --output tikTok_upload_response.json
-
-          python - <<'PY'
-          import json
-          from pathlib import Path
-
-          result = json.loads(Path("tikTok_upload_response.json").read_text(encoding="utf-8"))
-          if result.get("success") is not True or result.get("status") != "uploaded_to_inbox":
-              raise SystemExit("TikTok did not confirm an inbox draft upload.")
-          print("TikTok confirmed: video uploaded to inbox as a draft.")
-          print(result.get("message", "Upload completed."))
-          PY
-
-      - name: Save rendered video as a GitHub artifact
-        if: always() && steps.render.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: tiktok-single-draft-test
+          name: tiktok-direct-post-video
           path: |
             Quran_TikTok.mp4
             title.txt
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
