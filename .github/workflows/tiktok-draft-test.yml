@@ -1,4 +1,4 @@
-name: TikTok Direct Post - Render Video For Review
+name: TikTok Direct Post - Render And Queue For Review
 
 on:
   workflow_dispatch:
@@ -52,7 +52,34 @@ jobs:
             exit 1
           fi
 
-      - name: Save video for review and Direct Post
+      - name: Queue rendered video in Nasamat for review
+        if: steps.render.outcome == 'success'
+        env:
+          TIKTOK_UPLOAD_SECRET: ${{ secrets.TIKTOK_UPLOAD_SECRET }}
+          NASAMAT_WORKER_URL: https://calm-rice-36cb.lesquatrefreresazri.workers.dev
+        run: |
+          if [ -z "$TIKTOK_UPLOAD_SECRET" ]; then
+            echo "::error::Add the TIKTOK_UPLOAD_SECRET repository secret before running this workflow."
+            exit 1
+          fi
+          TITLE_B64=$(python - <<'PY'
+          import base64
+          from pathlib import Path
+          title = Path("title.txt").read_text(encoding="utf-8").strip() if Path("title.txt").exists() else "تلاوة قرآنية جديدة"
+          print(base64.urlsafe_b64encode(title.encode()).decode().rstrip("="))
+          PY
+          )
+          VIDEO_ID="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          curl --fail-with-body --silent --show-error --retry 2 \
+            -X POST "$NASAMAT_WORKER_URL/api/tiktok/ingest" \
+            -H "X-Nasamat-Upload-Key: $TIKTOK_UPLOAD_SECRET" \
+            -H "X-Nasamat-Video-Id: $VIDEO_ID" \
+            -H "X-Nasamat-Video-Title: $TITLE_B64" \
+            -H "Content-Type: video/mp4" \
+            --data-binary "@Quran_TikTok.mp4"
+          echo "Video queued in Nasamat for manual review."
+
+      - name: Save video artifact as backup
         if: steps.render.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
