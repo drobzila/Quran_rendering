@@ -1,4 +1,4 @@
-"""Render a local calligraphy preview without reserving an ayah or touching publishing."""
+"""Render a local word-synchronized calligraphy preview; never touches production state."""
 from __future__ import annotations
 
 import json
@@ -7,40 +7,46 @@ import random
 import subprocess
 from pathlib import Path
 
-from quran_renderer.audio import download_audio
-from quran_renderer.config import (
-    ROOT_DIR, RECITERS, SELECTED_AYAH_FILE, SELECTED_AUDIO_FILE,
-    STYLE_PRESETS, MOTIF_KEYS,
-)
-from quran_renderer.selection import choose_random_ayah
+from quran_renderer.config import ROOT_DIR, STYLE_PRESETS, MOTIF_KEYS
+from quran_renderer.data import QURAN_DATA, load_used
+from quran_renderer.mp3quran import prepare_ayah_preview
+
+
+def choose_preview_ayah() -> tuple[int, int, str]:
+    used = load_used()
+    candidates = []
+    for surah_no, surah in enumerate(QURAN_DATA["data"]["surahs"], start=1):
+        for ayah_no, item in enumerate(surah["ayahs"], start=1):
+            text = " ".join(item["text"].split())
+            if f"{surah_no}:{ayah_no}" not in used and len(text) >= 65:
+                candidates.append((surah_no, ayah_no, item["text"]))
+    if not candidates:
+        raise RuntimeError("لا توجد آيات مناسبة للمعاينة في قائمة الآيات الحالية.")
+    random.shuffle(candidates)
+    return candidates[0]
 
 
 def main() -> Path:
-    # Random palette and ornament are local-preview-only.
     style_key = random.choice(list(STYLE_PRESETS))
     motif_key = random.choice(MOTIF_KEYS)
-    reciter = random.choice(RECITERS)
+    surah, ayah, text = choose_preview_ayah()
 
-    surah, ayah, text, _ = choose_random_ayah(reciter=reciter)
-    (ROOT_DIR / "previews").mkdir(parents=True, exist_ok=True)
-    preview_ayah_file = ROOT_DIR / "previews" / "selected_ayah.json"
-    preview_audio_file = ROOT_DIR / "previews" / "selected_audio.txt"
-    preview_ayah_file.write_text(
-        json.dumps({"surah": surah, "ayah": ayah, "text": text},
-                   ensure_ascii=False, indent=2),
-        encoding="utf-8",
+    preview_dir = ROOT_DIR / "previews"
+    preview_dir.mkdir(parents=True, exist_ok=True)
+    audio_path = preview_dir / f"mp3quran_{surah}_{ayah}.mp3"
+    selection = prepare_ayah_preview(
+        surah, ayah, text, preview_dir / "audio_cache", audio_path
     )
-    audio_path = ROOT_DIR / "previews" / f"calligraphy_{surah}_{ayah}.mp3"
-    audio_path.parent.mkdir(parents=True, exist_ok=True)
-    downloaded = download_audio(surah, ayah, str(audio_path), reciter=reciter)
-    preview_audio_file.write_text(downloaded, encoding="utf-8")
+    selection.update({"surah": surah, "ayah": ayah, "text": text})
+    preview_ayah_file = preview_dir / "selected_ayah.json"
+    preview_ayah_file.write_text(
+        json.dumps(selection, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
 
     env = os.environ.copy()
     env["QURAN_STYLE"] = style_key
     env["QURAN_MOTIF"] = motif_key
-    env["QURAN_RECITER"] = reciter
     env["QURAN_PREVIEW_AYAH_FILE"] = str(preview_ayah_file)
-    env["QURAN_PREVIEW_AUDIO_FILE"] = str(preview_audio_file)
     scene_file = ROOT_DIR / "experiments" / "calligraphy_preview.py"
     scene_name = f"CalligraphyPreview_{surah}_{ayah}"
     subprocess.run(
@@ -50,18 +56,25 @@ def main() -> Path:
 
     candidates = list((ROOT_DIR / "media" / "videos").rglob(f"*{scene_name}.mp4"))
     if not candidates:
-        raise FileNotFoundError("Manim did not produce the calligraphy preview video.")
-    silent_video = max(candidates, key=lambda p: p.stat().st_mtime)
-    output = ROOT_DIR / "previews" / "calligraphy_preview.mp4"
+        raise FileNotFoundError("Manim لم ينتج فيديو المعاينة.")
+    rendered = max(candidates, key=lambda p: p.stat().st_mtime)
+    output = preview_dir / "calligraphy_preview.mp4"
     subprocess.run(
-        ["ffmpeg", "-y", "-i", str(silent_video), "-i", downloaded,
-         "-vf", "scale=1080:1920", "-c:v", "libx264", "-pix_fmt", "yuv420p",
-         "-c:a", "aac", "-b:a", "192k", "-shortest", str(output)],
+        [
+            "ffmpeg", "-y", "-i", str(rendered), "-vf", "scale=1080:1920",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "192k", "-shortest", str(output),
+        ],
         cwd=ROOT_DIR, check=True,
     )
-    print(f"Preview: {output}")
-    print(f"Ayah: {surah}:{ayah} | Reciter: {reciter} | Style: {style_key} | Motif: {motif_key}")
-    print("No publishing, used_ayahs update, or production renderer changes were performed.")
+    print(f"\nتم إنشاء المعاينة: {output}")
+    print(
+        f"الآية: {surah}:{ayah} | القارئ: {selection['reciter']} "
+        f"| التلاوة: {selection['recitation_code']}"
+    )
+    print(f"النمط: {style_key} | الزخرفة: {motif_key}")
+    print("المصدر: MP3Quran v4 — توقيت الكلمات.")
+    print("لم يتم النشر أو تعديل used_ayahs أو ملفات الإنتاج.")
     return output
 
 
