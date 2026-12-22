@@ -47,7 +47,9 @@ def _choose_reciters(count: int) -> list[str]:
         raise ValueError(f"count must be between 1 and {len(RECITERS)}")
     selected = random.sample(RECITERS, count)
     previous = _last_reciter()
-    if count > 1 and selected[0] == previous:
+    if count == 1 and selected[0] == previous:
+        selected[0] = random.choice([item for item in RECITERS if item != previous])
+    elif count > 1 and selected[0] == previous:
         selected = selected[1:] + selected[:1]
     return selected
 
