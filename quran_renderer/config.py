@@ -22,13 +22,22 @@ WRAP_WIDTH_CHARS = 42
 MAX_LINES_PER_PAGE = 5
 LINE_SPACING = 0.5
 BRAND_NAME = "نسمات القرآن"
-RECITERS = ["ar.husary", "ar.abdulbasitmurattal", "ar.minshawi", "ar.mahermuaiqly"]
-RECITER = "ar.husary"
+# Six verified AlQuran Cloud audio editions; every generated video selects one.
+RECITERS = [
+    "ar.husary",
+    "ar.abdulbasitmurattal",
+    "ar.minshawi",
+    "ar.mahermuaiqly",
+    "ar.alafasy",
+    "ar.muhammadayyoub",
+]
+RECITER = "ar.husary"  # Backward-compatible fallback only.
 SHORTS_OUTPUT = "Quran_Shorts.mp4"
 MIN_AYAH_CHARACTERS, MIN_DURATION, MAX_DURATION = 100, 8, 25
 TEMP_AUDIO = str(ROOT_DIR / "temp.mp3")
 SELECTED_AYAH_FILE = ROOT_DIR / "selected_ayah.json"
 SELECTED_AUDIO_FILE = ROOT_DIR / "selected_audio.txt"
+LAST_RECITER_FILE = ROOT_DIR / "last_reciter.txt"
 TITLE_FILE = ROOT_DIR / "title.txt"
 
 STYLE_PRESETS = {
