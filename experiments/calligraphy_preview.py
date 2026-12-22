@@ -82,13 +82,22 @@ class CalligraphyPreview(Scene):
                 self.wait(start - elapsed)
                 elapsed = start
 
+            # Keep each animation shorter than the time until the next event.
+            # This prevents Manim animation time from accumulating and pushing
+            # later words noticeably away from their measured audio timestamps.
+            next_start = next(
+                (int(item["start_ms"]) / 1000 for item in timing_data
+                 if int(item["start_ms"]) / 1000 > start + 0.001),
+                audio_length,
+            )
+            available = max(0.035, next_start - max(start, elapsed))
             if position not in visible_positions:
-                run_time = min(0.30, max(0.08, duration * 0.62))
+                run_time = min(0.12, max(0.035, duration * 0.35), available)
                 self.play(Write(word), run_time=run_time, rate_func=smooth)
                 elapsed += run_time
                 visible_positions.add(position)
             else:
-                run_time = min(0.16, max(0.07, duration * 0.35))
+                run_time = min(0.09, max(0.035, duration * 0.20), available)
                 self.play(
                     Indicate(word, color=style["gold"], scale_factor=1.035),
                     run_time=run_time,
