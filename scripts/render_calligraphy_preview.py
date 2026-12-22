@@ -5,7 +5,12 @@ import json
 import os
 import random
 import subprocess
+import sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from quran_renderer.config import ROOT_DIR, STYLE_PRESETS, MOTIF_KEYS
 from quran_renderer.data import QURAN_DATA, load_used
@@ -44,6 +49,7 @@ def main() -> Path:
     )
 
     env = os.environ.copy()
+    env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
     env["QURAN_STYLE"] = style_key
     env["QURAN_MOTIF"] = motif_key
     env["QURAN_PREVIEW_AYAH_FILE"] = str(preview_ayah_file)
