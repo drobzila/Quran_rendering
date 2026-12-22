@@ -137,21 +137,45 @@ def prepare_ayah_preview(
             if not timings:
                 raise RuntimeError("توقيت الكلمات غير متوفر لهذه التلاوة.")
 
-            word_map = _word_text_map(words_data, ayah)
+            # The API may return only a partial word-text map. Always build a
+            # complete 1-based map from the local Quran text, then prefer API
+            # spellings only for positions it actually supplied.
+            fallback_words = " ".join(fallback_text.split()).split()
+            word_map = {i + 1: value for i, value in enumerate(fallback_words)}
+            word_map.update(_word_text_map(words_data, ayah))
             if not word_map:
-                fallback_words = " ".join(fallback_text.split()).split()
-                word_map = {i + 1: value for i, value in enumerate(fallback_words)}
+                raise RuntimeError("تعذر استخراج كلمات الآية.")
+
+            # Some recitations expose timings for only a subset of positions.
+            # Keep every real timestamp unchanged and estimate only missing
+            # positions across the known ayah interval, so no word disappears.
+            timed_positions = {entry["position"] for entry in timings}
+            total_words = len(fallback_words)
+            if total_words:
+                ayah_duration = ayah_end - ayah_start
+                for position in range(1, total_words + 1):
+                    if position in timed_positions:
+                        continue
+                    estimated_start = ayah_start + round(
+                        (position - 1) / total_words * ayah_duration
+                    )
+                    estimated_end = min(
+                        ayah_end,
+                        estimated_start + max(80, round(ayah_duration / total_words * 0.72)),
+                    )
+                    timings.append({
+                        "position": position,
+                        "start_ms": estimated_start,
+                        "end_ms": max(estimated_start + 40, estimated_end),
+                        "occurrence": 1,
+                        "estimated": True,
+                    })
+
             positions = sorted({entry["position"] for entry in timings})
             words = [{"position": pos, "text": word_map[pos]}
-                     for pos in positions if pos in word_map]
+                     for pos in range(1, total_words + 1) if pos in word_map]
             if not words:
-                raise RuntimeError("تعذر مطابقة توقيت الكلمات مع نص الآية.")
-            missing = [pos for pos in positions if pos not in word_map]
-            if missing:
-                raise RuntimeError(
-                    "توجد كلمات بلا نص مطابق في توقيت المصدر: "
-                    + ", ".join(map(str, missing))
-                )
+                raise RuntimeError("تعذر مطابقة نص الآية مع الكلمات.")
 
             source_audio = cache_dir / f"{code.replace('/', '_')}_{surah:03d}.mp3"
             if not source_audio.exists() or source_audio.stat().st_size < 1024:
