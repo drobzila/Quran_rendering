@@ -25,7 +25,7 @@ def _render_scene(style_key: str, motif_key: str, reciter: str) -> tuple[str, st
     # Render at a portrait 540x960 working resolution to stay within small-instance memory limits.
     # The final mux step upscales to the required 1080x1920 delivery size.
     subprocess.run(
-        ["manim", "-ql", "-r", "540,960", "--fps", "30", str(scene_file), "QuranScene", "-o", scene_name],
+        ["manim", "-ql", "-r", "540,960", "--fps", "15", "--disable_caching", str(scene_file), "QuranScene", "-o", scene_name],
         check=True,
         cwd=ROOT_DIR,
         env=env,
