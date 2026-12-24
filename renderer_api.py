@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 import os
 import threading
 import traceback
@@ -11,6 +12,7 @@ from flask import Flask, jsonify, request, send_file
 import Quran
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 16 * 1024
 
 API_KEY = os.getenv("RENDERER_API_KEY", "").strip()
 BASE_DIR = Path(__file__).resolve().parent
@@ -25,23 +27,26 @@ render_lock = threading.Lock()
 def authorized():
     if not API_KEY:
         return False
-    return request.headers.get("X-Renderer-Key", "") == API_KEY
+    return hmac.compare_digest(request.headers.get("X-Renderer-Key", ""), API_KEY)
 
 
-def run_render(job_id: str):
+def run_render(job_id: str, payload: dict | None = None):
     output_path = OUTPUT_DIR / f"{job_id}.mp4"
     with lock:
         jobs[job_id] = {"status": "rendering", "error": None}
 
     try:
-        # Quran.py uses shared working files, so only one render is allowed.
+        # The renderer uses shared Manim working files; serialize renders per instance.
         with render_lock:
-            Quran.render_one(str(output_path))
-
-        title = ""
-        title_file = BASE_DIR / "title.txt"
-        if title_file.exists():
-            title = title_file.read_text(encoding="utf-8").strip()
+            if payload:
+                from quran_renderer.render import render_custom
+                metadata = render_custom(payload, str(output_path))
+                title = metadata["title"]
+            else:
+                Quran.render_one(str(output_path))
+                title_file = BASE_DIR / "title.txt"
+                title = title_file.read_text(encoding="utf-8").strip() if title_file.exists() else ""
+                metadata = {}
 
         if not output_path.exists() or output_path.stat().st_size == 0:
             raise RuntimeError("لم يتم إنشاء ملف الفيديو")
@@ -53,6 +58,7 @@ def run_render(job_id: str):
                 "title": title,
                 "file": str(output_path),
                 "size": output_path.stat().st_size,
+                "metadata": metadata,
             }
     except Exception as exc:
         traceback.print_exc()
@@ -70,11 +76,24 @@ def start_render():
     if not authorized():
         return jsonify({"error": "unauthorized"}), 401
 
+    payload = request.get_json(silent=True)
+    if payload is not None:
+        if not isinstance(payload, dict):
+            return jsonify({"error": "يجب إرسال كائن JSON صالح."}), 400
+        required = {"surah", "ayah_start", "ayah_end"}
+        if not required.issubset(payload):
+            return jsonify({"error": "بيانات السورة ونطاق الآيات مطلوبة."}), 400
+        for field in ("surah", "ayah_start", "ayah_end"):
+            if isinstance(payload[field], bool) or not isinstance(payload[field], int):
+                return jsonify({"error": "أرقام السورة والآيات يجب أن تكون أعداداً صحيحة."}), 400
+        if payload["surah"] < 1 or payload["ayah_start"] < 1 or payload["ayah_end"] < payload["ayah_start"]:
+            return jsonify({"error": "نطاق السورة والآيات غير صالح."}), 400
+
     job_id = uuid.uuid4().hex
     with lock:
         jobs[job_id] = {"status": "queued", "error": None}
 
-    threading.Thread(target=run_render, args=(job_id,), daemon=True).start()
+    threading.Thread(target=run_render, args=(job_id, payload), daemon=True).start()
     return jsonify({"job_id": job_id, "status": "queued"}), 202
 
 
