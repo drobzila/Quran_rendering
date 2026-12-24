@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libglib2.0-dev \
     pkg-config \
     fonts-dejavu-core \
+    fonts-noto-core \
     fontconfig \
     && rm -rf /var/lib/apt/lists/*
 
@@ -20,7 +21,9 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 
 COPY . .
 
-RUN mkdir -p /root/.fonts && cp Amiri-Regular.ttf /root/.fonts/ && fc-cache -fv
+RUN mkdir -p /root/.fonts && cp Amiri-Regular.ttf /root/.fonts/ && fc-cache -fv \
+    && fc-match "Noto Naskh Arabic" \
+    && fc-match "Amiri"
 RUN mkdir -p renderer_output
 
 CMD ["gunicorn", "--bind", "0.0.0.0:10000", "--workers", "1", "--threads", "2", "--timeout", "1800", "renderer_api:app"]
