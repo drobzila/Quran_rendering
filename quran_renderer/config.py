@@ -17,9 +17,10 @@ logger = logging.getLogger("quran_renderer")
 config.frame_width, config.frame_height = 9, 16
 VIDEO_TITLE = ""
 FALLBACK_TITLES = ["تلاوة قرآنية مؤثرة 🌿", "راحة نفسية مع القرآن الكريم", "آيات تريح القلب 🤍", "استمع لكلام الله بخشوع", "تلاوة هادئة للقلب والروح", "القرآن الكريم بصوت جميل", "آيات من القرآن الكريم", "تلاوة قصيرة ومؤثرة", "سكينة وطمأنينة مع القرآن", "أجمل التلاوات القرآنية", "دقيقة من الجمال القرآني", "تلاوة تلامس القلب", "نور القرآن الكريم ✨", "كلام الله يريح القلوب", "استمع وتدبر آيات الله"]
-# Noto Naskh Arabic is installed in the renderer image; keep Amiri as a local fallback.
-FONT_NAME = "Noto Naskh Arabic"
-FONT_FALLBACK = "Amiri"
+# Amiri is bundled with the repository and registered by renderer_api.py
+# before Manim/Pango is imported. This also works on Render's native runtime.
+FONT_NAME = "Amiri"
+FONT_FALLBACK = "DejaVu Sans"
 FONT_SIZE_AYAH = 72
 WRAP_WIDTH_CHARS = 42
 MAX_LINES_PER_PAGE = 5
