@@ -3,12 +3,51 @@ from __future__ import annotations
 import hmac
 import os
 import re
+import shutil
+import subprocess
 import threading
 import traceback
 import uuid
 from pathlib import Path
 
 from flask import Flask, jsonify, request, send_file
+
+# Register the repository-bundled Arabic font before importing Manim/Pango.
+# Render's native Python runtime does not build the Dockerfile, so Docker-only
+# font installation is not sufficient.
+BASE_DIR = Path(__file__).resolve().parent
+
+
+def register_bundled_arabic_font() -> str:
+    source = BASE_DIR / "Amiri-Regular.ttf"
+    if not source.is_file():
+        raise RuntimeError(f"ملف الخط العربي غير موجود: {source}")
+
+    font_dir = Path.home() / ".local" / "share" / "fonts"
+    font_dir.mkdir(parents=True, exist_ok=True)
+    target = font_dir / "Amiri-Regular.ttf"
+    if not target.is_file() or target.stat().st_size != source.stat().st_size:
+        shutil.copy2(source, target)
+
+    fc_cache = shutil.which("fc-cache")
+    if not fc_cache:
+        raise RuntimeError("fontconfig (fc-cache) غير متاح في بيئة تشغيل محرك القرآن.")
+    subprocess.run([fc_cache, "-f", str(font_dir)], check=True, capture_output=True, text=True)
+
+    fc_match = shutil.which("fc-match")
+    if not fc_match:
+        raise RuntimeError("fontconfig (fc-match) غير متاح للتحقق من الخط العربي.")
+    result = subprocess.run(
+        [fc_match, "-f", "%{family}", "Amiri"],
+        check=True, capture_output=True, text=True,
+    )
+    if "Amiri" not in result.stdout:
+        raise RuntimeError(f"تعذر تسجيل خط Amiri؛ الخط المطابق حالياً: {result.stdout.strip()}")
+    print(f"[fonts] Arabic font registered and verified: {result.stdout.strip()}", flush=True)
+    return result.stdout.strip()
+
+
+ARABIC_FONT_FAMILY = register_bundled_arabic_font()
 
 import Quran
 
