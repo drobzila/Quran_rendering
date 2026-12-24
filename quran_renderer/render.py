@@ -38,7 +38,7 @@ def _render_scene(style_key: str, motif_key: str, reciter: str) -> tuple[str, st
 
 def _mux(video: str, audio: str, output_path: str) -> None:
     output = Path(output_path); output.parent.mkdir(parents=True,exist_ok=True)
-    subprocess.run(["ffmpeg","-y","-i",video,"-i",audio,"-vf","scale=1080:1920","-c:v","libx264","-c:a","copy","-shortest",str(output)],check=True,cwd=ROOT_DIR)
+    subprocess.run(["ffmpeg","-y","-threads","1","-filter_threads","1","-i",video,"-i",audio,"-vf","scale=1080:1920","-c:v","libx264","-preset","ultrafast","-threads","1","-pix_fmt","yuv420p","-movflags","+faststart","-c:a","copy","-shortest",str(output)],check=True,cwd=ROOT_DIR)
     if not output.exists() or output.stat().st_size == 0: raise RuntimeError("لم يتم إنشاء ملف الفيديو النهائي")
 
 def _last_reciter() -> str | None:
