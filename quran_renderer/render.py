@@ -194,7 +194,7 @@ def render_custom(payload: dict, output_path: str) -> dict:
 
         concat_list = temp / "audio-list.txt"
         concat_list.write_text(
-            "".join(f"file '{path.as_posix()}'\\n" for path in audio_files),
+            "".join(f"file '{path.as_posix()}'\n" for path in audio_files),
             encoding="utf-8",
         )
         combined_audio = temp / "combined.mp3"
