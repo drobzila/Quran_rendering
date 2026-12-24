@@ -12,8 +12,9 @@ USED_FILE = ROOT_DIR / "used_ayahs.json"
 FONT_FILE = ROOT_DIR / "Amiri-Regular.ttf"
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger("quran_renderer")
+# Keep the portrait coordinate system, but let Manim CLI flags control pixel resolution and FPS.
+# Setting pixel_width/pixel_height here overrides -r and can silently force full-resolution rendering.
 config.frame_width, config.frame_height = 9, 16
-config.pixel_width, config.pixel_height = 1080, 1920
 VIDEO_TITLE = ""
 FALLBACK_TITLES = ["تلاوة قرآنية مؤثرة 🌿", "راحة نفسية مع القرآن الكريم", "آيات تريح القلب 🤍", "استمع لكلام الله بخشوع", "تلاوة هادئة للقلب والروح", "القرآن الكريم بصوت جميل", "آيات من القرآن الكريم", "تلاوة قصيرة ومؤثرة", "سكينة وطمأنينة مع القرآن", "أجمل التلاوات القرآنية", "دقيقة من الجمال القرآني", "تلاوة تلامس القلب", "نور القرآن الكريم ✨", "كلام الله يريح القلوب", "استمع وتدبر آيات الله"]
 FONT_NAME = "Amiri"
