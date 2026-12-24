@@ -4,13 +4,14 @@ import json
 import os
 import random
 import subprocess
+import tempfile
 import uuid
 from pathlib import Path
 from mutagen.mp3 import MP3
 from .audio import download_audio, build_title
 from .config import ROOT_DIR, SELECTED_AYAH_FILE, SELECTED_AUDIO_FILE, LAST_RECITER_FILE, STYLE_PRESETS, MOTIF_KEYS, SHORTS_OUTPUT, RECITERS, get_style, logger
 from .audio import RECITER_NAMES
-from .data import get_surah_name, mark_ayah_used
+from .data import QURAN_DATA, get_surah_name, mark_ayah_used
 from .scene import QuranScene
 from .selection import choose_random_ayah
 
@@ -145,3 +146,119 @@ def render_four_variants() -> list[str]:
 def render_six_variants() -> list[str]:
     """Create six videos for the expanded daily publishing schedule."""
     return render_variants(6)
+
+
+def render_custom(payload: dict, output_path: str) -> dict:
+    """Render a user-selected contiguous ayah range without changing global random-ayah history."""
+    surah = int(payload["surah"])
+    ayah_start = int(payload["ayah_start"])
+    ayah_end = int(payload["ayah_end"])
+    reciter = str(payload.get("reciter") or RECITERS[0])
+    style_key = str(payload.get("style") or "midnight")
+    motif_key = str(payload.get("motif") or get_style(style_key)["motif"])
+
+    if not 1 <= surah <= len(QURAN_DATA["data"]["surahs"]):
+        raise ValueError("رقم السورة غير صالح.")
+    surah_data = QURAN_DATA["data"]["surahs"][surah - 1]
+    ayah_count = len(surah_data["ayahs"])
+    if not 1 <= ayah_start <= ayah_end <= ayah_count:
+        raise ValueError("نطاق الآيات غير صالح لهذه السورة.")
+    if ayah_end - ayah_start > 4:
+        raise ValueError("يمكن إنشاء فيديو من آية واحدة إلى خمس آيات في الطلب الواحد.")
+    if reciter not in RECITERS:
+        raise ValueError("القارئ المحدد غير مدعوم.")
+    if style_key not in STYLE_PRESETS:
+        raise ValueError("النمط البصري غير مدعوم.")
+    if motif_key not in MOTIF_KEYS:
+        raise ValueError("الزخرفة المحددة غير مدعومة.")
+
+    ayahs = []
+    for number in range(ayah_start, ayah_end + 1):
+        text = str(surah_data["ayahs"][number - 1]["text"]).strip()
+        if not text:
+            raise ValueError("تعذر تحميل نص إحدى الآيات من مصدر القرآن المحلي.")
+        ayahs.append({"ayah": number, "text": text})
+    combined_text = " ".join(item["text"] for item in ayahs)
+    if len(combined_text) > 1400:
+        raise ValueError("نطاق الآيات طويل جداً لفيديو واحد؛ قلّل عدد الآيات.")
+
+    output = Path(output_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="nasamat-render-") as temp_dir:
+        temp = Path(temp_dir)
+        audio_files = []
+        for item in ayahs:
+            audio_path = temp / f"ayah-{item['ayah']}.mp3"
+            download_audio(surah, item["ayah"], str(audio_path), reciter=reciter)
+            audio_files.append(audio_path)
+
+        concat_list = temp / "audio-list.txt"
+        concat_list.write_text(
+            "".join(f"file '{path.as_posix()}'\\n" for path in audio_files),
+            encoding="utf-8",
+        )
+        combined_audio = temp / "combined.mp3"
+        subprocess.run(
+            ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list),
+             "-vn", "-c:a", "libmp3lame", "-q:a", "3", str(combined_audio)],
+            check=True, cwd=ROOT_DIR, capture_output=True, text=True,
+        )
+
+        SELECTED_AYAH_FILE.write_text(
+            json.dumps({
+                "surah": surah,
+                "ayah": ayah_start,
+                "ayahs": ayahs,
+                "audio_file": str(combined_audio),
+            }, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        SELECTED_AUDIO_FILE.write_text(str(combined_audio), encoding="utf-8")
+        env_style = os.environ.get("QURAN_STYLE")
+        os.environ["QURAN_STYLE"] = style_key
+        os.environ["QURAN_MOTIF"] = motif_key
+        os.environ["QURAN_RECITER"] = reciter
+        try:
+            video, audio, _, _ = _render_scene(style_key, motif_key, reciter)
+            _mux(video, audio, str(output))
+        finally:
+            if env_style is None:
+                os.environ.pop("QURAN_STYLE", None)
+            else:
+                os.environ["QURAN_STYLE"] = env_style
+            os.environ.pop("QURAN_MOTIF", None)
+            os.environ.pop("QURAN_RECITER", None)
+
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,width,height",
+         "-show_entries", "format=duration", "-of", "json", str(output)],
+        check=True, capture_output=True, text=True,
+    )
+    metadata = json.loads(probe.stdout)
+    streams = metadata.get("streams", [])
+    video_stream = next((stream for stream in streams if stream.get("codec_type") == "video"), None)
+    audio_stream = next((stream for stream in streams if stream.get("codec_type") == "audio"), None)
+    if not video_stream or not audio_stream:
+        raise RuntimeError("فشل فحص الفيديو: يجب أن يحتوي الملف على صورة وصوت.")
+    if int(video_stream.get("width", 0)) != 1080 or int(video_stream.get("height", 0)) != 1920:
+        raise RuntimeError("أبعاد الفيديو الناتج غير مطابقة للمقاس العمودي 1080×1920.")
+    duration = float(metadata.get("format", {}).get("duration") or 0)
+    if duration <= 0 or duration > 180:
+        raise RuntimeError("مدة الفيديو الناتج خارج النطاق المسموح.")
+
+    title = f"🌿 سورة {get_surah_name(surah)} | الآيات {ayah_start}-{ayah_end} — تلاوة قرآنية #قرآن #Shorts"
+    title = title[:100]
+    (ROOT_DIR / f"{output.stem}.title.txt").write_text(title, encoding="utf-8")
+    return {
+        "file": str(output),
+        "title": title,
+        "surah": surah,
+        "ayah_start": ayah_start,
+        "ayah_end": ayah_end,
+        "reciter": reciter,
+        "style": style_key,
+        "motif": motif_key,
+        "duration": duration,
+        "width": 1080,
+        "height": 1920,
+    }
