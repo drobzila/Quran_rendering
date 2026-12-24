@@ -253,7 +253,12 @@ def render_custom(payload: dict, output_path: str) -> dict:
     if duration <= 0 or duration > 180:
         raise RuntimeError("مدة الفيديو الناتج خارج النطاق المسموح.")
 
-    title = f"🌿 سورة {get_surah_name(surah)} | الآيات {ayah_start}-{ayah_end} — تلاوة قرآنية #قرآن #Shorts"
+    surah_title = get_surah_name(surah).strip()
+    for prefix in ("سُورَةُ ", "سورة "):
+        if surah_title.startswith(prefix):
+            surah_title = surah_title[len(prefix):].strip()
+            break
+    title = f"🌿 سورة {surah_title} | الآيات {ayah_start}-{ayah_end} — تلاوة قرآنية #قرآن #Shorts"
     title = title[:100]
     (ROOT_DIR / f"{output.stem}.title.txt").write_text(title, encoding="utf-8")
     return {
