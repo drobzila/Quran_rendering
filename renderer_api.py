@@ -71,6 +71,33 @@ def health():
     return "Quran renderer is running"
 
 
+
+@app.get("/catalog")
+def catalog():
+    if not authorized():
+        return jsonify({"error": "unauthorized"}), 401
+    from quran_renderer.audio import RECITER_NAMES
+    from quran_renderer.config import MOTIF_KEYS, RECITERS, STYLE_PRESETS
+    from quran_renderer.data import QURAN_DATA
+
+    surahs = []
+    for index, surah in enumerate(QURAN_DATA["data"]["surahs"], start=1):
+        surahs.append({
+            "number": index,
+            "name": surah["name"],
+            "english_name": surah.get("englishName", ""),
+            "ayah_count": len(surah["ayahs"]),
+        })
+    return jsonify({
+        "surahs": surahs,
+        "reciters": [{"id": key, "name": RECITER_NAMES.get(key, key)} for key in RECITERS],
+        "styles": [{"id": key, "name": value["name"]} for key, value in STYLE_PRESETS.items()],
+        "motifs": MOTIF_KEYS,
+        "aspect_ratios": ["9:16"],
+        "max_ayahs_per_video": 5,
+    })
+
+
 @app.post("/render")
 def start_render():
     if not authorized():
