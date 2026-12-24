@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hmac
 import os
+import re
 import threading
 import traceback
 import uuid
@@ -116,8 +117,17 @@ def start_render():
         if payload["surah"] < 1 or payload["ayah_start"] < 1 or payload["ayah_end"] < payload["ayah_start"]:
             return jsonify({"error": "نطاق السورة والآيات غير صالح."}), 400
 
-    job_id = uuid.uuid4().hex
+    requested_job_id = payload.pop("job_id", None) if payload else None
+    if requested_job_id is not None and (
+        not isinstance(requested_job_id, str) or
+        not re.fullmatch(r"[a-f0-9-]{32,36}", requested_job_id)
+    ):
+        return jsonify({"error": "معرّف المهمة غير صالح."}), 400
+    job_id = requested_job_id or uuid.uuid4().hex
     with lock:
+        existing = jobs.get(job_id)
+        if existing and existing.get("status") in {"queued", "rendering", "completed"}:
+            return jsonify({"job_id": job_id, "status": existing["status"], "reused": True}), 200
         jobs[job_id] = {"status": "queued", "error": None}
 
     threading.Thread(target=run_render, args=(job_id, payload), daemon=True).start()
