@@ -22,7 +22,14 @@ def _render_scene(style_key: str, motif_key: str, reciter: str) -> tuple[str, st
     scene_name = f"QuranScene_{style_key}_{motif_key}_{token}"
     env = os.environ.copy(); env["QURAN_STYLE"] = style_key; env["QURAN_MOTIF"] = motif_key; env["QURAN_RECITER"] = reciter
     scene_file = ROOT_DIR / "Quran.py"
-    subprocess.run(["manim","-qh",str(scene_file),"QuranScene","-o",scene_name],check=True,cwd=ROOT_DIR,env=env)
+    # Render at a portrait 540x960 working resolution to stay within small-instance memory limits.
+    # The final mux step upscales to the required 1080x1920 delivery size.
+    subprocess.run(
+        ["manim", "-ql", "-r", "540,960", "--fps", "30", str(scene_file), "QuranScene", "-o", scene_name],
+        check=True,
+        cwd=ROOT_DIR,
+        env=env,
+    )
     matches = glob.glob(str(ROOT_DIR / "media" / "videos" / "**" / f"*{scene_name}.mp4"),recursive=True)
     if not matches: raise FileNotFoundError(f"لم يتم العثور على فيديو Manim الناتج: {scene_name}")
     video = max(matches,key=os.path.getmtime)
