@@ -22,10 +22,14 @@ def _render_scene(style_key: str, motif_key: str, reciter: str) -> tuple[str, st
     scene_name = f"QuranScene_{style_key}_{motif_key}_{token}"
     env = os.environ.copy(); env["QURAN_STYLE"] = style_key; env["QURAN_MOTIF"] = motif_key; env["QURAN_RECITER"] = reciter
     scene_file = ROOT_DIR / "Quran.py"
-    # Render at a portrait 540x960 working resolution to stay within small-instance memory limits.
-    # The final mux step upscales to the required 1080x1920 delivery size.
+    # Render a sharper portrait master before the final 1080x1920 encode.
+    # Keep these settings configurable for small Render instances without changing the API.
+    render_width = max(540, min(1080, int(os.environ.get("QURAN_RENDER_WIDTH", "720"))))
+    render_height = max(960, min(1920, int(os.environ.get("QURAN_RENDER_HEIGHT", str(round(render_width * 16 / 9))))))
+    render_fps = max(15, min(30, int(os.environ.get("QURAN_RENDER_FPS", "24"))))
     subprocess.run(
-        ["manim", "-ql", "-r", "540,960", "--fps", "15", "--disable_caching", str(scene_file), "QuranScene", "-o", scene_name],
+        ["manim", "-qm", "-r", f"{render_width},{render_height}", "--fps", str(render_fps),
+         "--disable_caching", str(scene_file), "QuranScene", "-o", scene_name],
         check=True,
         cwd=ROOT_DIR,
         env=env,
@@ -37,9 +41,26 @@ def _render_scene(style_key: str, motif_key: str, reciter: str) -> tuple[str, st
     return video,audio,surah,ayah
 
 def _mux(video: str, audio: str, output_path: str) -> None:
-    output = Path(output_path); output.parent.mkdir(parents=True,exist_ok=True)
-    subprocess.run(["ffmpeg","-y","-threads","1","-filter_threads","1","-i",video,"-i",audio,"-vf","scale=1080:1920","-c:v","libx264","-preset","ultrafast","-threads","1","-pix_fmt","yuv420p","-movflags","+faststart","-c:a","copy","-shortest",str(output)],check=True,cwd=ROOT_DIR)
-    if not output.exists() or output.stat().st_size == 0: raise RuntimeError("لم يتم إنشاء ملف الفيديو النهائي")
+    output = Path(output_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    # Lanczos scaling preserves cleaner Arabic glyph edges; CRF controls quality
+    # while AAC audio improves compatibility with Instagram and other platforms.
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-threads", "1", "-filter_threads", "1",
+            "-i", video, "-i", audio,
+            "-vf", "scale=1080:1920:flags=lanczos,fps=30",
+            "-c:v", "libx264", "-preset", "fast", "-crf", "20",
+            "-profile:v", "high", "-level", "4.1", "-threads", "1",
+            "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+            "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+            "-shortest", str(output),
+        ],
+        check=True,
+        cwd=ROOT_DIR,
+    )
+    if not output.exists() or output.stat().st_size == 0:
+        raise RuntimeError("لم يتم إنشاء ملف الفيديو النهائي")
 
 def _last_reciter() -> str | None:
     try:
