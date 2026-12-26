@@ -49,15 +49,23 @@ def _mux(video: str, audio: str, output_path: str) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     # Lanczos scaling preserves cleaner Arabic glyph edges; CRF controls quality
     # while AAC audio improves compatibility with Instagram and other platforms.
+    source_audio = Path(audio)
+    if not source_audio.is_file() or source_audio.stat().st_size < 1024:
+        raise RuntimeError("ملف التلاوة غير موجود أو فارغ قبل دمجه مع الفيديو.")
+
+    # Explicit stream mapping is important: always take the picture from
+    # Manim and the recitation from the separately prepared audio file.
     subprocess.run(
         [
             "ffmpeg", "-y", "-threads", "1", "-filter_threads", "1",
-            "-i", video, "-i", audio,
+            "-i", video, "-i", str(source_audio),
+            "-map", "0:v:0", "-map", "1:a:0",
             "-vf", "scale=1080:1920:flags=lanczos,fps=30",
             "-c:v", "libx264", "-preset", "fast", "-crf", "20",
             "-profile:v", "high", "-level", "4.1", "-threads", "1",
             "-pix_fmt", "yuv420p", "-movflags", "+faststart",
             "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+            "-af", "aresample=async=1:first_pts=0",
             "-shortest", str(output),
         ],
         check=True,
@@ -65,6 +73,17 @@ def _mux(video: str, audio: str, output_path: str) -> None:
     )
     if not output.exists() or output.stat().st_size == 0:
         raise RuntimeError("لم يتم إنشاء ملف الفيديو النهائي")
+
+    # Do not let a silent or audio-less MP4 reach the user's library.
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,duration",
+         "-of", "json", str(output)],
+        check=True, capture_output=True, text=True,
+    )
+    streams = json.loads(probe.stdout).get("streams", [])
+    audio_stream = next((item for item in streams if item.get("codec_type") == "audio"), None)
+    if not audio_stream or float(audio_stream.get("duration") or 0) <= 0:
+        raise RuntimeError("فشل التحقق من دمج التلاوة الصوتية في الفيديو النهائي.")
 
 def _last_reciter() -> str | None:
     try:
