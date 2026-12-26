@@ -48,7 +48,7 @@ jobs:
           printf '%s' '${{ secrets.CLIENT_SECRET }}' > client_secret.json
           printf '%s' '${{ secrets.YT_TOKEN }}' | base64 -d > token.pkl
 
-      - name: Calculate publishing times (six Facebook, three YouTube)
+      - name: Calculate publishing times (six Facebook, six YouTube)
         id: times
         run: |
           python - <<'PY'
@@ -73,7 +73,7 @@ jobs:
                   utc = dt.astimezone(timezone.utc)
                   f.write(f"publish{i}={utc.strftime('%Y-%m-%dT%H:%M:%SZ')}\n")
                   f.write(f"local{i}={dt.strftime('%Y-%m-%d %H:%M')}\n")
-          yt_slots = [(9, 0), (15, 0), (21, 0)]
+          yt_slots = slots
           yt_candidates = []
           for offset in range(0, 3):
               day = (now + timedelta(days=offset)).date()
@@ -81,18 +81,18 @@ jobs:
                   dt = datetime(day.year, day.month, day.day, h, m, tzinfo=DZ)
                   if dt > now:
                       yt_candidates.append(dt)
-              if len(yt_candidates) >= 3:
+              if len(yt_candidates) >= 6:
                   break
-          if len(yt_candidates) < 3:
-              raise RuntimeError("Could not calculate three future YouTube publishing slots")
+          if len(yt_candidates) < 6:
+              raise RuntimeError("Could not calculate six future YouTube publishing slots")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
-              for i, dt in enumerate(yt_candidates[:3], 1):
+              for i, dt in enumerate(yt_candidates[:6], 1):
                   utc = dt.astimezone(timezone.utc)
                   f.write(f"yt_publish{i}={utc.strftime('%Y-%m-%dT%H:%M:%SZ')}\n")
                   f.write(f"yt_local{i}={dt.strftime('%Y-%m-%d %H:%M')}\n")
           print("Algeria time now:", now.isoformat())
           print("Facebook slots:", [dt.isoformat() for dt in candidates[:6]])
-          print("YouTube slots:", [dt.isoformat() for dt in yt_candidates[:3]])
+          print("YouTube slots:", [dt.isoformat() for dt in yt_candidates[:6]])
           PY
 
       - name: Render six videos
@@ -106,7 +106,7 @@ jobs:
 
       # TikTok queueing is intentionally disabled; no videos are sent to Nasamat.
 
-      - name: Schedule three YouTube videos
+      - name: Schedule six YouTube videos
         if: steps.render.outcome == 'success'
         id: youtube
         env:
@@ -118,9 +118,15 @@ jobs:
           LOCAL1: ${{ steps.times.outputs.yt_local1 }}
           LOCAL2: ${{ steps.times.outputs.yt_local2 }}
           LOCAL3: ${{ steps.times.outputs.yt_local3 }}
+          PUBLISH4: ${{ steps.times.outputs.yt_publish4 }}
+          PUBLISH5: ${{ steps.times.outputs.yt_publish5 }}
+          PUBLISH6: ${{ steps.times.outputs.yt_publish6 }}
+          LOCAL4: ${{ steps.times.outputs.yt_local4 }}
+          LOCAL5: ${{ steps.times.outputs.yt_local5 }}
+          LOCAL6: ${{ steps.times.outputs.yt_local6 }}
         run: |
           failures=0
-          for i in 1 2 3; do
+          for i in 1 2 3 4 5 6; do
             publish_var="PUBLISH$i"; local_var="LOCAL$i"
             publish_at="${!publish_var}"; local_at="${!local_var}"
             echo "Uploading and scheduling YouTube video $i"
@@ -251,4 +257,4 @@ jobs:
             echo "::error::One or more platform publishing attempts failed. See logs above."
             exit 1
           fi
-          echo "Three YouTube videos and six Facebook Reels were scheduled successfully."
+          echo "Six YouTube videos and six Facebook Reels were scheduled successfully."
