@@ -73,14 +73,21 @@ def authorized():
 def run_render(job_id: str, payload: dict | None = None):
     output_path = OUTPUT_DIR / f"{job_id}.mp4"
     with lock:
-        jobs[job_id] = {"status": "rendering", "error": None}
+        jobs[job_id] = {"status": "rendering", "progress": 3, "stage": "starting", "message": "تم استلام المهمة وتجهيز بيئة الرندر.", "error": None}
+
+    def report_progress(progress: int, stage: str, message: str):
+        with lock:
+            current = jobs.get(job_id, {})
+            if current.get("status") == "rendering":
+                current.update({"progress": max(int(current.get("progress", 0)), int(progress)), "stage": stage, "message": message})
+                jobs[job_id] = current
 
     try:
         # The renderer uses shared Manim working files; serialize renders per instance.
         with render_lock:
             if payload:
                 from quran_renderer.render import render_custom
-                metadata = render_custom(payload, str(output_path))
+                metadata = render_custom(payload, str(output_path), progress_callback=report_progress)
                 title = metadata["title"]
             else:
                 Quran.render_one(str(output_path))
@@ -94,6 +101,9 @@ def run_render(job_id: str, payload: dict | None = None):
         with lock:
             jobs[job_id] = {
                 "status": "completed",
+                "progress": 100,
+                "stage": "completed",
+                "message": "اكتمل الفيديو بنجاح، وهو جاهز للنقل إلى مكتبتك.",
                 "error": None,
                 "title": title,
                 "file": str(output_path),
@@ -103,7 +113,7 @@ def run_render(job_id: str, payload: dict | None = None):
     except Exception as exc:
         traceback.print_exc()
         with lock:
-            jobs[job_id] = {"status": "failed", "error": str(exc)}
+            jobs[job_id] = {"status": "failed", "progress": 0, "stage": "failed", "message": "توقفت المعالجة بسبب خطأ.", "error": str(exc)}
 
 
 @app.get("/")
