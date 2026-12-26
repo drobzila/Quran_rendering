@@ -15,7 +15,7 @@ from .data import QURAN_DATA, get_surah_name, mark_ayah_used
 from .scene import QuranScene
 from .selection import choose_random_ayah
 
-def _render_scene(style_key: str, motif_key: str, reciter: str) -> tuple[str, str, int, int]:
+def _render_scene(style_key: str, motif_key: str, reciter: str, progress_callback=None) -> tuple[str, str, int, int]:
     selected = json.loads(SELECTED_AYAH_FILE.read_text(encoding="utf-8"))
     surah, ayah = int(selected["surah"]), int(selected["ayah"])
     token = uuid.uuid4().hex[:10]
@@ -27,6 +27,8 @@ def _render_scene(style_key: str, motif_key: str, reciter: str) -> tuple[str, st
     render_width = max(540, min(1080, int(os.environ.get("QURAN_RENDER_WIDTH", "720"))))
     render_height = max(960, min(1920, int(os.environ.get("QURAN_RENDER_HEIGHT", str(round(render_width * 16 / 9))))))
     render_fps = max(15, min(30, int(os.environ.get("QURAN_RENDER_FPS", "24"))))
+    if progress_callback:
+        progress_callback(24, "rendering_scene", "تم تجهيز الصوت؛ يجري الآن بناء المشهد القرآني.")
     subprocess.run(
         ["manim", "-qm", "-r", f"{render_width},{render_height}", "--fps", str(render_fps),
          "--disable_caching", str(scene_file), "QuranScene", "-o", scene_name],
@@ -34,6 +36,8 @@ def _render_scene(style_key: str, motif_key: str, reciter: str) -> tuple[str, st
         cwd=ROOT_DIR,
         env=env,
     )
+    if progress_callback:
+        progress_callback(76, "encoding_video", "اكتمل بناء المشهد؛ يجري تجهيز ملف MP4 النهائي.")
     matches = glob.glob(str(ROOT_DIR / "media" / "videos" / "**" / f"*{scene_name}.mp4"),recursive=True)
     if not matches: raise FileNotFoundError(f"لم يتم العثور على فيديو Manim الناتج: {scene_name}")
     video = max(matches,key=os.path.getmtime)
@@ -176,7 +180,7 @@ def render_six_variants() -> list[str]:
     return render_variants(6)
 
 
-def render_custom(payload: dict, output_path: str) -> dict:
+def render_custom(payload: dict, output_path: str, progress_callback=None) -> dict:
     """Render a user-selected contiguous ayah range without changing global random-ayah history."""
     surah = int(payload["surah"])
     ayah_start = int(payload["ayah_start"])
@@ -212,13 +216,18 @@ def render_custom(payload: dict, output_path: str) -> dict:
 
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
+    if progress_callback:
+        progress_callback(7, "preparing_audio", "تم التحقق من الآيات والإعدادات؛ يجري الآن تحميل التلاوة.")
     with tempfile.TemporaryDirectory(prefix="nasamat-render-") as temp_dir:
         temp = Path(temp_dir)
         audio_files = []
-        for item in ayahs:
+        for index, item in enumerate(ayahs, start=1):
             audio_path = temp / f"ayah-{item['ayah']}.mp3"
             download_audio(surah, item["ayah"], str(audio_path), reciter=reciter)
             audio_files.append(audio_path)
+            if progress_callback:
+                progress = 7 + round(index / len(ayahs) * 11)
+                progress_callback(progress, "preparing_audio", f"تم تجهيز التلاوة للآية {item['ayah']} ({index}/{len(ayahs)}).")
 
         concat_list = temp / "audio-list.txt"
         concat_list.write_text(
@@ -247,8 +256,14 @@ def render_custom(payload: dict, output_path: str) -> dict:
         os.environ["QURAN_MOTIF"] = motif_key
         os.environ["QURAN_RECITER"] = reciter
         try:
-            video, audio, _, _ = _render_scene(style_key, motif_key, reciter)
+            if progress_callback:
+                progress_callback(21, "rendering_scene", "اكتمل تجهيز التلاوة؛ يجري تصميم المشهد والخلفية والزخارف.")
+            video, audio, _, _ = _render_scene(style_key, motif_key, reciter, progress_callback)
+            if progress_callback:
+                progress_callback(82, "encoding_video", "اكتمل بناء المشهد؛ يجري دمج الصوت وترميز الفيديو بصيغة MP4.")
             _mux(video, audio, str(output))
+            if progress_callback:
+                progress_callback(95, "validating_video", "اكتمل الترميز؛ يجري فحص جودة الملف والصوت والأبعاد.")
         finally:
             if env_style is None:
                 os.environ.pop("QURAN_STYLE", None)
