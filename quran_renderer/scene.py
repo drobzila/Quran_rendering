@@ -92,5 +92,8 @@ class QuranScene(Scene):
         self.add(glow)
         entrance = min(.8,max(.2,audio_length*.15))
         self.play(FadeIn(heading,shift=DOWN*.12),FadeIn(divider),FadeIn(block,shift=UP*.12),FadeIn(footer),run_time=entrance,rate_func=smooth)
-        self.wait(max(.1,audio_length-entrance)+.1)
+        # Animate the motif during the entrance only. Keeping its updater alive
+        # throughout the recitation forces Manim to render thousands of frames.
+        # Freeze it before the long static hold so Manim can reuse a single frame.
         motif.clear_updaters()
+        self.wait(max(.1,audio_length-entrance)+.1)
