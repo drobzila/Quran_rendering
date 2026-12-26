@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import threading
+import tempfile
 import traceback
 import uuid
 from pathlib import Path
@@ -146,6 +147,51 @@ def catalog():
         "aspect_ratios": ["9:16"],
         "max_ayahs_per_video": 5,
     })
+
+
+@app.post("/estimate")
+def estimate_render():
+    if not authorized():
+        return jsonify({"error": "unauthorized"}), 401
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "يجب إرسال بيانات تقدير صالحة."}), 400
+    try:
+        surah = int(payload["surah"])
+        ayah_start = int(payload["ayah_start"])
+        ayah_end = int(payload["ayah_end"])
+        reciter = str(payload.get("reciter") or "ar.husary")
+        from quran_renderer.audio import RECITER_NAMES, download_audio
+        from quran_renderer.config import RECITERS
+        from mutagen.mp3 import MP3
+        from quran_renderer.data import QURAN_DATA
+
+        if not 1 <= surah <= len(QURAN_DATA["data"]["surahs"]):
+            raise ValueError("رقم السورة غير صالح.")
+        ayah_count = len(QURAN_DATA["data"]["surahs"][surah - 1]["ayahs"])
+        if not 1 <= ayah_start <= ayah_end <= ayah_count or ayah_end - ayah_start > 4:
+            raise ValueError("اختر نطاقاً صحيحاً من آية واحدة إلى خمس آيات.")
+        if reciter not in RECITERS:
+            raise ValueError("القارئ المحدد غير مدعوم.")
+
+        durations = []
+        with tempfile.TemporaryDirectory(prefix="nasamat-estimate-") as temp_dir:
+            for number in range(ayah_start, ayah_end + 1):
+                audio_path = Path(temp_dir) / f"ayah-{number}.mp3"
+                download_audio(surah, number, str(audio_path), reciter=reciter)
+                durations.append(float(MP3(str(audio_path)).info.length))
+        total = round(sum(durations), 2)
+        return jsonify({
+            "estimated_duration_seconds": round(total),
+            "estimated_duration_exact": total,
+            "ayah_count": len(durations),
+            "reciter": reciter
+        })
+    except (KeyError, TypeError, ValueError) as exc:
+        return jsonify({"error": str(exc) or "بيانات التقدير غير صالحة."}), 400
+    except Exception as exc:
+        return jsonify({"error": "تعذر حساب مدة التلاوة حالياً.", "details": str(exc)[:200]}), 502
 
 
 @app.post("/render")
