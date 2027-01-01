@@ -1,7 +1,7 @@
 name: Quran Daily Scheduler
 
 on:
-  # 06:05 Algeria time (UTC+1), deliberately away from the top of the hour.
+  # 06:05 Algeria time (UTC+1); schedule six posts during the audience afternoon/evening activity window.
   schedule:
     - cron: "5 5 * * *"
   workflow_dispatch:
@@ -56,7 +56,7 @@ jobs:
           import os
           DZ = timezone(timedelta(hours=1))
           now = datetime.now(timezone.utc).astimezone(DZ)
-          slots = [(0, 0), (3, 0), (10, 0), (14, 0), (18, 0), (21, 0)]
+          slots = [(12, 30), (14, 30), (16, 30), (18, 30), (20, 30), (22, 0)]
           candidates = []
           for offset in range(0, 3):
               day = (now + timedelta(days=offset)).date()
